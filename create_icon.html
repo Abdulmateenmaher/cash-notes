@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Cash Notes Icon Generator</title>
+</head>
+<body>
+    <canvas id="iconCanvas" width="1024" height="1024" style="border: 1px solid #ccc;"></canvas>
+    <br>
+    <button onclick="downloadIcon()">Download Icon</button>
+    
+    <script>
+        const canvas = document.getElementById('iconCanvas');
+        const ctx = canvas.getContext('2d');
+        
+        // Create gradient background
+        const gradient = ctx.createLinearGradient(0, 0, 1024, 1024);
+        gradient.addColorStop(0, '#009688'); // Teal
+        gradient.addColorStop(1, '#00695C'); // Dark teal
+        
+        // Fill background with gradient
+        ctx.fillStyle = gradient;
+        ctx.fillRect(0, 0, 1024, 1024);
+        
+        // Draw wallet/money container
+        ctx.fillStyle = '#004D40';
+        ctx.fillRect(150, 300, 724, 424);
+        
+        // Draw wallet highlight
+        ctx.fillStyle = '#00796B';
+        ctx.fillRect(150, 300, 724, 60);
+        
+        // Draw money bills
+        ctx.fillStyle = '#4CAF50';
+        ctx.fillRect(250, 400, 200, 120);
+        ctx.fillRect(350, 420, 200, 120);
+        ctx.fillRect(450, 440, 200, 120);
+        
+        // Draw dollar signs on bills
+        ctx.fillStyle = '#1B5E20';
+        ctx.font = 'bold 60px Arial';
+        ctx.textAlign = 'center';
+        ctx.fillText('$', 350, 470);
+        ctx.fillText('$', 450, 490);
+        ctx.fillText('$', 550, 510);
+        
+        // Draw notepad/writing element
+        ctx.fillStyle = '#FFF';
+        ctx.fillRect(550, 200, 300, 400);
+        
+        // Draw notepad lines
+        ctx.strokeStyle = '#E0E0E0';
+        ctx.lineWidth = 3;
+        for(let i = 0; i < 8; i++) {
+            ctx.beginPath();
+            ctx.moveTo(580, 250 + i * 40);
+            ctx.lineTo(820, 250 + i * 40);
+            ctx.stroke();
+        }
+        
+        // Draw pen
+        ctx.fillStyle = '#2196F3';
+        ctx.fillRect(750, 180, 20, 200);
+        ctx.fillStyle = '#1976D2';
+        ctx.fillRect(750, 180, 20, 30);
+        
+        // Add app title
+        ctx.fillStyle = '#FFF';
+        ctx.font = 'bold 80px Arial';
+        ctx.textAlign = 'center';
+        ctx.fillText('Cash', 512, 150);
+        ctx.fillText('Notes', 512, 900);
+        
+        function downloadIcon() {
+            const link = document.createElement('a');
+            link.download = 'app_icon.png';
+            link.href = canvas.toDataURL();
+            link.click();
+        }
+    </script>
+</body>
+</html>
