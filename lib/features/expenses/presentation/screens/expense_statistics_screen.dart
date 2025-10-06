@@ -1,3 +1,4 @@
+import 'package:cash_notes/core/database/database_manager.dart';
 import 'package:cash_notes/core/widgets/date_picker_dialogs.dart';
 import 'package:flutter/material.dart';
 import '../../../../core/localization/app_localizations.dart';
@@ -32,8 +33,10 @@ class _ExpenseStatisticsScreenState extends State<ExpenseStatisticsScreen> {
 
   void _loadData() async {
     final currency = await SettingsService.getCurrency();
-    final expenses = await DatabaseHelper.instance.readAllExpenses();
-    final accounts = await DatabaseHelper.instance.readAllAccounts();
+    final expenses =
+        await DatabaseManager().expensesDatabaseHelper.readAllExpenses();
+    final accounts =
+        await DatabaseManager().accountsDatabaseHelper.readAllAccounts();
 
     if (mounted) {
       setState(() {
@@ -89,12 +92,6 @@ class _ExpenseStatisticsScreenState extends State<ExpenseStatisticsScreen> {
         _filteredExpenses.fold(0.0, (sum, expense) => sum + expense.amount);
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(AppLocalizations.of(context)?.translate('statistics') ??
-            'Statistics'),
-        backgroundColor: Theme.of(context).colorScheme.primary,
-        foregroundColor: Colors.white,
-      ),
       body: Column(
         children: [
           // Filters Section
@@ -295,179 +292,175 @@ class _ExpenseStatisticsScreenState extends State<ExpenseStatisticsScreen> {
                       ],
                     ),
                   )
-                : SingleChildScrollView(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    child: Column(
-                      children: [
-                        // Category Breakdown
-                        Card(
-                          elevation: 2,
-                          child: Padding(
-                            padding: const EdgeInsets.all(16),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(
-                                  children: [
-                                    Icon(Icons.pie_chart,
-                                        color: Theme.of(context)
-                                            .colorScheme
-                                            .primary),
-                                    SizedBox(width: 8),
-                                    Text(
-                                        AppLocalizations.of(context)?.translate(
-                                                'expense_by_category') ??
-                                            'Expenses by Category',
-                                        style: Theme.of(context)
-                                            .textTheme
-                                            .titleLarge),
-                                  ],
-                                ),
-                                SizedBox(height: 16),
-                                ..._categoryTotals.entries.map((entry) {
-                                  final percentage = totalAmount > 0
-                                      ? (entry.value / totalAmount * 100)
-                                      : 0;
-                                  return Container(
-                                    margin: EdgeInsets.symmetric(vertical: 8),
-                                    child: Column(
-                                      children: [
-                                        Row(
-                                          children: [
-                                            Container(
-                                              width: 16,
-                                              height: 16,
-                                              decoration: BoxDecoration(
-                                                color: _getCategoryColor(
-                                                    entry.key),
-                                                borderRadius:
-                                                    BorderRadius.circular(4),
-                                              ),
+                : Column(
+                    children: [
+                      // Category Breakdown
+                      Card(
+                        elevation: 2,
+                        child: Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  Icon(Icons.pie_chart,
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .primary),
+                                  SizedBox(width: 8),
+                                  Text(
+                                      AppLocalizations.of(context)?.translate(
+                                              'expense_by_category') ??
+                                          'Expenses by Category',
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .titleLarge),
+                                ],
+                              ),
+                              SizedBox(height: 16),
+                              ..._categoryTotals.entries.map((entry) {
+                                final percentage = totalAmount > 0
+                                    ? (entry.value / totalAmount * 100)
+                                    : 0;
+                                return Container(
+                                  margin: EdgeInsets.symmetric(vertical: 8),
+                                  child: Column(
+                                    children: [
+                                      Row(
+                                        children: [
+                                          Container(
+                                            width: 16,
+                                            height: 16,
+                                            decoration: BoxDecoration(
+                                              color:
+                                                  _getCategoryColor(entry.key),
+                                              borderRadius:
+                                                  BorderRadius.circular(4),
                                             ),
-                                            SizedBox(width: 12),
-                                            Expanded(
-                                                child: Text(entry.key,
-                                                    style: TextStyle(
-                                                        fontWeight:
-                                                            FontWeight.w500))),
-                                            Text(
-                                                '${percentage.toStringAsFixed(1)}%',
-                                                style: TextStyle(
-                                                    color: Colors.grey[600])),
-                                            SizedBox(width: 8),
-                                            Text(
-                                                '${Currencies.symbols[_selectedCurrency]}${entry.value.toStringAsFixed(2)}',
-                                                style: TextStyle(
-                                                    fontWeight:
-                                                        FontWeight.bold)),
-                                          ],
-                                        ),
-                                        SizedBox(height: 4),
-                                        LinearProgressIndicator(
-                                          value: percentage / 100,
+                                          ),
+                                          SizedBox(width: 12),
+                                          Expanded(
+                                              child: Text(entry.key,
+                                                  style: TextStyle(
+                                                      fontWeight:
+                                                          FontWeight.w500))),
+                                          Text(
+                                              '${percentage.toStringAsFixed(1)}%',
+                                              style: TextStyle(
+                                                  color: Colors.grey[600])),
+                                          SizedBox(width: 8),
+                                          Text(
+                                              '${Currencies.symbols[_selectedCurrency]}${entry.value.toStringAsFixed(2)}',
+                                              style: TextStyle(
+                                                  fontWeight: FontWeight.bold)),
+                                        ],
+                                      ),
+                                      SizedBox(height: 4),
+                                      LinearProgressIndicator(
+                                        value: percentage / 100,
+                                        backgroundColor: Colors.grey[200],
+                                        valueColor: AlwaysStoppedAnimation(
+                                            _getCategoryColor(entry.key)),
+                                      ),
+                                    ],
+                                  ),
+                                );
+                              }).toList(),
+                            ],
+                          ),
+                        ),
+                      ),
+
+                      SizedBox(height: 16),
+
+                      // Monthly Trend
+                      Card(
+                        elevation: 2,
+                        child: Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  Icon(Icons.trending_up,
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .primary),
+                                  SizedBox(width: 8),
+                                  Text(
+                                      AppLocalizations.of(context)
+                                              ?.translate('monthly_trend') ??
+                                          'Monthly Trend',
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .titleLarge),
+                                ],
+                              ),
+                              SizedBox(height: 16),
+                              ..._getMonthlyData().entries.map((entry) {
+                                final monthNames = [
+                                  '',
+                                  'Jan',
+                                  'Feb',
+                                  'Mar',
+                                  'Apr',
+                                  'May',
+                                  'Jun',
+                                  'Jul',
+                                  'Aug',
+                                  'Sep',
+                                  'Oct',
+                                  'Nov',
+                                  'Dec'
+                                ];
+                                return Container(
+                                  margin: EdgeInsets.symmetric(vertical: 8),
+                                  padding: EdgeInsets.all(12),
+                                  decoration: BoxDecoration(
+                                    color:
+                                        Theme.of(context).colorScheme.surface,
+                                    borderRadius: BorderRadius.circular(8),
+                                    border:
+                                        Border.all(color: Colors.grey[300]!),
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      Container(
+                                        width: 40,
+                                        child: Text(monthNames[entry.key],
+                                            style: TextStyle(
+                                                fontWeight: FontWeight.w500)),
+                                      ),
+                                      Expanded(
+                                        child: LinearProgressIndicator(
+                                          value: totalAmount > 0
+                                              ? entry.value / totalAmount
+                                              : 0,
                                           backgroundColor: Colors.grey[200],
                                           valueColor: AlwaysStoppedAnimation(
-                                              _getCategoryColor(entry.key)),
+                                              Theme.of(context)
+                                                  .colorScheme
+                                                  .primary),
                                         ),
-                                      ],
-                                    ),
-                                  );
-                                }).toList(),
-                              ],
-                            ),
+                                      ),
+                                      SizedBox(width: 12),
+                                      Text(
+                                          '${Currencies.symbols[_selectedCurrency]}${entry.value.toStringAsFixed(2)}',
+                                          style: TextStyle(
+                                              fontWeight: FontWeight.bold)),
+                                    ],
+                                  ),
+                                );
+                              }).toList(),
+                            ],
                           ),
                         ),
+                      ),
 
-                        SizedBox(height: 16),
-
-                        // Monthly Trend
-                        Card(
-                          elevation: 2,
-                          child: Padding(
-                            padding: const EdgeInsets.all(16),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(
-                                  children: [
-                                    Icon(Icons.trending_up,
-                                        color: Theme.of(context)
-                                            .colorScheme
-                                            .primary),
-                                    SizedBox(width: 8),
-                                    Text(
-                                        AppLocalizations.of(context)
-                                                ?.translate('monthly_trend') ??
-                                            'Monthly Trend',
-                                        style: Theme.of(context)
-                                            .textTheme
-                                            .titleLarge),
-                                  ],
-                                ),
-                                SizedBox(height: 16),
-                                ..._getMonthlyData().entries.map((entry) {
-                                  final monthNames = [
-                                    '',
-                                    'Jan',
-                                    'Feb',
-                                    'Mar',
-                                    'Apr',
-                                    'May',
-                                    'Jun',
-                                    'Jul',
-                                    'Aug',
-                                    'Sep',
-                                    'Oct',
-                                    'Nov',
-                                    'Dec'
-                                  ];
-                                  return Container(
-                                    margin: EdgeInsets.symmetric(vertical: 8),
-                                    padding: EdgeInsets.all(12),
-                                    decoration: BoxDecoration(
-                                      color:
-                                          Theme.of(context).colorScheme.surface,
-                                      borderRadius: BorderRadius.circular(8),
-                                      border:
-                                          Border.all(color: Colors.grey[300]!),
-                                    ),
-                                    child: Row(
-                                      children: [
-                                        Container(
-                                          width: 40,
-                                          child: Text(monthNames[entry.key],
-                                              style: TextStyle(
-                                                  fontWeight: FontWeight.w500)),
-                                        ),
-                                        Expanded(
-                                          child: LinearProgressIndicator(
-                                            value: totalAmount > 0
-                                                ? entry.value / totalAmount
-                                                : 0,
-                                            backgroundColor: Colors.grey[200],
-                                            valueColor: AlwaysStoppedAnimation(
-                                                Theme.of(context)
-                                                    .colorScheme
-                                                    .primary),
-                                          ),
-                                        ),
-                                        SizedBox(width: 12),
-                                        Text(
-                                            '${Currencies.symbols[_selectedCurrency]}${entry.value.toStringAsFixed(2)}',
-                                            style: TextStyle(
-                                                fontWeight: FontWeight.bold)),
-                                      ],
-                                    ),
-                                  );
-                                }).toList(),
-                              ],
-                            ),
-                          ),
-                        ),
-
-                        SizedBox(height: 16),
-                      ],
-                    ),
+                      SizedBox(height: 16),
+                    ],
                   ),
           ),
         ],

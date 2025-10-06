@@ -1,3 +1,4 @@
+import 'package:cash_notes/core/database/database_manager.dart';
 import 'package:flutter/material.dart';
 import 'package:cash_notes/core/database/database_helper.dart';
 import 'package:cash_notes/core/localization/app_localizations.dart';
@@ -35,8 +36,8 @@ class _AccountDetailScreenState extends State<AccountDetailScreen> {
     final accountId = widget.account['id'];
     
     // Get expenses
-    final expenses = await DatabaseHelper.instance.readExpensesByAccount(accountId);
-    final incomes = await DatabaseHelper.instance.readAllIncomes();
+    final expenses = await DatabaseManager().expensesDatabaseHelper.readExpensesByAccount(accountId);
+    final incomes = await DatabaseManager().incomeDatabaseHelper.readAllIncomes();
     final accountIncomes = incomes.where((income) => income.accountId == accountId).toList();
     
     // Calculate amounts
@@ -87,6 +88,9 @@ class _AccountDetailScreenState extends State<AccountDetailScreen> {
   }
 
   Widget _buildSummaryCard() {
+    DateTime? startDate = widget.account['start_date'] != null ? DateTime.parse(widget.account['start_date']) : null;
+    DateTime? endDate = widget.account['end_date'] != null ? DateTime.parse(widget.account['end_date']) : null;
+    
     return Card(
       margin: const EdgeInsets.all(16),
       child: Padding(
@@ -148,6 +152,40 @@ class _AccountDetailScreenState extends State<AccountDetailScreen> {
                     ),
                   ],
                 ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            // Start and end date information
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (startDate != null) ...[
+                  Row(
+                    children: [
+                      Icon(Icons.play_arrow, size: 16, color: Colors.blue),
+                      const SizedBox(width: 8),
+                      Text('Start Date:', style: Theme.of(context).textTheme.bodySmall),
+                      const SizedBox(width: 8),
+                      LocalizedDateText(startDate),
+                    ],
+                  ),
+                ],
+                if (endDate != null) ...[
+                  const SizedBox(height: 4),
+                  Row(
+                    children: [
+                      Icon(Icons.flag, size: 16, color: Colors.red),
+                      const SizedBox(width: 8),
+                      Text('End Date:', style: Theme.of(context).textTheme.bodySmall),
+                      const SizedBox(width: 8),
+                      LocalizedDateText(endDate),
+                    ],
+                  ),
+                ],
+                if (startDate == null && endDate == null) ...[
+                  const SizedBox(height: 4),
+                  Text('No dates set', style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Colors.grey)),
+                ],
               ],
             ),
           ],

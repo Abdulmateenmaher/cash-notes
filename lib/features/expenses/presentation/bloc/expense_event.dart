@@ -63,3 +63,12 @@ class FilterExpensesEvent extends ExpenseEvent {
   @override
   List<Object?> get props => [filterType, dateRange, accountId];
 }
+
+class RestoreExpenseEvent extends ExpenseEvent {
+  final int id;
+
+  const RestoreExpenseEvent(this.id);
+
+  @override
+  List<Object?> get props => [id];
+}

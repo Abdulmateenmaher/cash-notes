@@ -1,5 +1,6 @@
 import 'package:cash_notes/core/constants/calendars.dart';
 import 'package:cash_notes/core/constants/currencies.dart';
+import 'package:cash_notes/core/database/database_manager.dart';
 import 'package:cash_notes/core/services/calendar_service.dart' hide CalendarType;
 import 'package:cash_notes/features/income/domain/entities/income_entity.dart';
 import 'package:cash_notes/features/income/presentation/bloc/income_event.dart';
@@ -40,7 +41,7 @@ class _IncomeDetailScreenState extends State<IncomeDetailScreen> {
     // Get account name
     String accountName = 'Unknown Account';
     if (widget.income.accountId != null) {
-      final accounts = await DatabaseHelper.instance.readAllAccounts();
+      final accounts = await DatabaseManager().accountsDatabaseHelper.readAllAccounts();
       final account = accounts.firstWhere(
         (acc) => acc['id'] == widget.income.accountId,
         orElse: () => {'name': 'Unknown Account'},

@@ -6,7 +6,7 @@ class DeleteExpense {
 
   DeleteExpense(this.repository);
 
-  Future<void> call(int id) async {
+  Future<int> call(int id) async {
     return await repository.deleteExpense(id);
   }
 }

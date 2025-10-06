@@ -2,7 +2,8 @@
 
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../constants/calendars.dart';
-import '../../database/database_helper.dart';
+import '../../database/settings_database_helper.dart';
+import '../../database/database_manager.dart';
 import 'settings_event.dart';
 import 'settings_state.dart';
 
@@ -22,19 +23,19 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
 
       // Load existing settings
       final calendarString =
-          await DatabaseHelper.instance.getSetting('calendar') ?? 'shamsi';
+          await DatabaseManager().settingsDatabaseHelper.getSetting('calendar') ?? 'shamsi';
       final calendarType = CalendarType.values.firstWhere(
         (e) => e.toString().split('.').last == calendarString,
         orElse: () => CalendarType.shamsi,
       );
       final currency =
-          await DatabaseHelper.instance.getSetting('currency') ?? 'AFN';
+          await DatabaseManager().settingsDatabaseHelper.getSetting('currency') ?? 'AFN';
       final language =
-          await DatabaseHelper.instance.getSetting('language') ?? 'en';
+          await DatabaseManager().settingsDatabaseHelper.getSetting('language') ?? 'en';
 
       // Load new setting for auto-backup
       final autoBackupString =
-          await DatabaseHelper.instance.getSetting('autoBackup') ?? 'false';
+          await DatabaseManager().settingsDatabaseHelper.getSetting('autoBackup') ?? 'false';
       final autoBackupEnabled = autoBackupString == 'true';
 
       emit(SettingsLoaded(
@@ -51,7 +52,7 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
   Future<void> _onUpdateCalendarType(
       UpdateCalendarType event, Emitter<SettingsState> emit) async {
     try {
-      await DatabaseHelper.instance.setSetting(
+      await DatabaseManager().settingsDatabaseHelper.setSetting(
           'calendar', event.calendarType.toString().split('.').last);
 
       if (state is SettingsLoaded) {
@@ -66,7 +67,7 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
   Future<void> _onUpdateCurrency(
       UpdateCurrency event, Emitter<SettingsState> emit) async {
     try {
-      await DatabaseHelper.instance.setSetting('currency', event.currency);
+      await DatabaseManager().settingsDatabaseHelper.setSetting('currency', event.currency);
 
       if (state is SettingsLoaded) {
         emit((state as SettingsLoaded).copyWith(currency: event.currency));
@@ -79,7 +80,7 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
   Future<void> _onUpdateLanguage(
       UpdateLanguage event, Emitter<SettingsState> emit) async {
     try {
-      await DatabaseHelper.instance.setSetting('language', event.language);
+      await DatabaseManager().settingsDatabaseHelper.setSetting('language', event.language);
 
       if (state is SettingsLoaded) {
         emit((state as SettingsLoaded).copyWith(language: event.language));
@@ -94,7 +95,7 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
       UpdateAutoBackup event, Emitter<SettingsState> emit) async {
     try {
       // Save the new value to the database
-      await DatabaseHelper.instance
+      await DatabaseManager().settingsDatabaseHelper
           .setSetting('autoBackup', event.isEnabled.toString());
 
       if (state is SettingsLoaded) {

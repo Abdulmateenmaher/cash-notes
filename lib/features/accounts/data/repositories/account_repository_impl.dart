@@ -23,6 +23,8 @@ class AccountRepositoryImpl {
           type: account.type,
           balance: account.balance,
           currency: account.currency,
+          startDate: account.startDate,
+          endDate: account.endDate,
         ).toMap());
   }
 
@@ -36,6 +38,8 @@ class AccountRepositoryImpl {
         type: account.type,
         balance: account.balance,
         currency: account.currency,
+        startDate: account.startDate,
+        endDate: account.endDate,
       ).toMap(),
       where: 'id = ?',
       whereArgs: [account.id],

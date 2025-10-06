@@ -1,9 +1,10 @@
 import 'package:bloc/bloc.dart';
-import 'package:cash_notes/core/database/database_helper.dart';
+import 'package:cash_notes/core/database/database_manager.dart';
 import 'package:cash_notes/features/expenses/domain/entities/expense.dart';
 import 'package:cash_notes/features/expenses/domain/usecases/add_expense.dart';
 import 'package:cash_notes/features/expenses/domain/usecases/delete_expense.dart';
 import 'package:cash_notes/features/expenses/domain/usecases/get_expenses.dart';
+import 'package:cash_notes/features/expenses/domain/usecases/restore_expense.dart';
 import 'package:cash_notes/features/expenses/domain/usecases/update_expense.dart';
 import 'package:cash_notes/features/expenses/presentation/widgets/expense_filter_widget.dart';
 
@@ -18,13 +19,17 @@ class ExpenseBloc extends Bloc<ExpenseEvent, ExpenseState> {
   final DeleteExpense deleteExpense;
   final GetExpenses getExpenses;
   final UpdateExpense updateExpense;
+  final RestoreExpense restoreExpense;
+  final DatabaseManager databaseManager;
 
   ExpenseBloc({
     required this.addExpense,
     required this.deleteExpense,
     required this.getExpenses,
     required this.updateExpense,
-  }) : super(ExpenseInitial()) {
+    required this.restoreExpense,
+  }) : databaseManager = DatabaseManager(),
+       super(ExpenseInitial()) {
     on<LoadExpenses>(_onLoadExpenses);
     on<LoadExpensesByAccount>(_onLoadExpensesByAccount);
     on<LoadExpensesByDateRange>(_onLoadExpensesByDateRange);
@@ -32,6 +37,7 @@ class ExpenseBloc extends Bloc<ExpenseEvent, ExpenseState> {
     on<UpdateExpenseEvent>(_onUpdateExpenseEvent);
     on<DeleteExpenseEvent>(_onDeleteExpenseEvent);
     on<FilterExpensesEvent>(_onFilterExpensesEvent);
+    on<RestoreExpenseEvent>(_onRestoreExpenseEvent);
   }
 
   Future<void> _onLoadExpenses(
@@ -73,10 +79,14 @@ class ExpenseBloc extends Bloc<ExpenseEvent, ExpenseState> {
   Future<void> _onDeleteExpenseEvent(
       DeleteExpenseEvent event, Emitter<ExpenseState> emit) async {
     try {
-      await deleteExpense(event.id);
-      final expenses = await getExpenses();
-      expenses.sort((a, b) => b.date.compareTo(a.date)); // Sort descending
-      emit(ExpenseLoaded(expenses));
+      final result = await deleteExpense(event.id);
+      if (result > 0) {
+        final expenses = await getExpenses();
+        expenses.sort((a, b) => b.date.compareTo(a.date)); // Sort descending
+        emit(ExpenseLoaded(expenses));
+      } else {
+        emit(ExpenseError('Failed to delete expense'));
+      }
     } catch (e) {
       emit(ExpenseError(e.toString()));
     }
@@ -87,7 +97,7 @@ class ExpenseBloc extends Bloc<ExpenseEvent, ExpenseState> {
     emit(ExpenseLoading());
     try {
       final expenses =
-          await DatabaseHelper.instance.readExpensesByAccount(event.accountId);
+          await DatabaseManager().expensesDatabaseHelper.readExpensesByAccount(event.accountId);
       expenses.sort((a, b) => b.date.compareTo(a.date)); // Sort descending
       emit(ExpenseLoaded(expenses));
     } catch (e) {
@@ -99,7 +109,7 @@ class ExpenseBloc extends Bloc<ExpenseEvent, ExpenseState> {
       LoadExpensesByDateRange event, Emitter<ExpenseState> emit) async {
     emit(ExpenseLoading());
     try {
-      final expenses = await DatabaseHelper.instance.readExpensesByDateRange(
+      final expenses = await DatabaseManager().expensesDatabaseHelper.readExpensesByDateRange(
           event.startDate, event.endDate,
           accountId: event.accountId);
       expenses.sort((a, b) => b.date.compareTo(a.date)); // Sort descending
@@ -114,15 +124,32 @@ class ExpenseBloc extends Bloc<ExpenseEvent, ExpenseState> {
     try {
       List<Expense> expenses;
       if (event.accountId != null) {
-        expenses = await DatabaseHelper.instance
+        expenses = await DatabaseManager().expensesDatabaseHelper
             .readExpensesByAccount(event.accountId!);
       } else {
         expenses = await getExpenses();
       }
       final filteredExpenses =
           _filterExpensesByType(expenses, event.filterType, event.dateRange);
-      filteredExpenses.sort((a, b) => b.date.compareTo(a.date)); // Sort descending
+      filteredExpenses
+          .sort((a, b) => b.date.compareTo(a.date)); // Sort descending
       emit(ExpenseLoaded(filteredExpenses));
+    } catch (e) {
+      emit(ExpenseError(e.toString()));
+    }
+  }
+
+  Future<void> _onRestoreExpenseEvent(
+      RestoreExpenseEvent event, Emitter<ExpenseState> emit) async {
+    try {
+      final result = await DatabaseManager().expensesDatabaseHelper.restoreExpense(event.id);
+      if (result > 0) {
+        final expenses = await getExpenses();
+        expenses.sort((a, b) => b.date.compareTo(a.date)); // Sort descending
+        emit(ExpenseLoaded(expenses));
+      } else {
+        emit(ExpenseError('Failed to restore expense'));
+      }
     } catch (e) {
       emit(ExpenseError(e.toString()));
     }

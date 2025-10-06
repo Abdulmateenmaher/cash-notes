@@ -1,5 +1,6 @@
 // settings_screen.dart
 
+import 'package:cash_notes/core/services/enterprise_export_service.dart' hide SettingsService;
 import 'package:cash_notes/main.dart';
 import 'package:cash_notes/core/constants/currencies.dart';
 import 'package:cash_notes/core/localization/app_localizations.dart';
@@ -8,19 +9,33 @@ import 'package:cash_notes/core/widgets/custom_app_bar.dart';
 import 'package:cash_notes/core/bloc/settings/settings_bloc.dart';
 import 'package:cash_notes/core/bloc/settings/settings_state.dart';
 import 'package:cash_notes/core/bloc/settings/settings_event.dart';
-import 'package:cash_notes/core/constants/calendars.dart';
+import 'package:cash_notes/core/constants/calendars.dart' as calendar_constants;
+import 'package:cash_notes/core/services/export_service.dart';
+import 'package:cash_notes/core/services/settings_service.dart';
+// Removed duplicate import of calendars.dart
+import 'package:cash_notes/features/categories/presentation/screen/show_categories_screen.dart';
+import 'package:cash_notes/features/trash/presentation/screens/trash_screen.dart';
+import 'package:cash_notes/features/settings/presentation/screens/enterprise_security_settings_screen.dart';
+import 'package:cash_notes/features/settings/presentation/screens/export_settings_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 class SettingsScreen extends StatefulWidget {
   final ScrollController? scrollController;
-  const SettingsScreen({super.key, this.scrollController});
+  final Function(Locale)? onLanguageChanged;
+
+  const SettingsScreen(
+      {super.key, this.scrollController, this.onLanguageChanged});
 
   @override
   State<SettingsScreen> createState() => _SettingsScreenState();
 }
 
 class _SettingsScreenState extends State<SettingsScreen> {
+  final ExportService _exportService = ExportService();
+  final EnterpriseExportService _enterpriseExportService =
+      EnterpriseExportService();
+
   @override
   void initState() {
     super.initState();
@@ -37,6 +52,184 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
   }
 
+  // Show export options dialog with enterprise features
+  void _showExportOptionsDialog(BuildContext context) {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(AppLocalizations.of(context)?.translate('export_data') ??
+            'Export Data'),
+        content: SizedBox(
+          width: double.maxFinite,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ListTile(
+                leading: const Icon(Icons.picture_as_pdf, color: Colors.red),
+                title: const Text('PDF'),
+                trailing: const Icon(Icons.arrow_forward_ios, size: 16),
+                onTap: () => _exportToFormat(context, 'pdf'),
+              ),
+              ListTile(
+                leading: const Icon(Icons.table_chart, color: Colors.green),
+                title: const Text('Excel'),
+                trailing: const Icon(Icons.arrow_forward_ios, size: 16),
+                onTap: () => _exportToFormat(context, 'excel'),
+              ),
+              ListTile(
+                leading: const Icon(Icons.text_snippet, color: Colors.blue),
+                title: const Text('CSV'),
+                trailing: const Icon(Icons.arrow_forward_ios, size: 16),
+                onTap: () => _exportToFormat(context, 'csv'),
+              ),
+              const Divider(height: 1),
+              ListTile(
+                leading: const Icon(Icons.settings, color: Colors.orange),
+                title: Text(AppLocalizations.of(context)
+                        ?.translate('export_settings') ??
+                    'Export Settings'),
+                trailing: const Icon(Icons.arrow_forward_ios, size: 16),
+                onTap: () {
+                  Navigator.pop(context); // Close the export dialog
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => const ExportSettingsScreen(),
+                    ),
+                  );
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  // Export data to selected format
+  void _exportToFormat(BuildContext context, String format) async {
+    Navigator.pop(context); // Close the dialog
+
+    // Get enterprise export settings
+    bool includeAuditTrail = false;
+    bool complianceExport = false;
+    String exportDestination = 'downloads';
+
+    // In a real implementation, you would get these values from persistent storage
+    // For now, get the default values from settings or use defaults
+    includeAuditTrail =
+        await _getEnterpriseSetting('includeAuditTrail', defaultValue: false);
+    complianceExport =
+        await _getEnterpriseSetting('complianceExport', defaultValue: false);
+    exportDestination = await _getEnterpriseSettingString('exportDestination',
+        defaultValue: 'downloads');
+
+    // Show loading indicator
+    BuildContext? dialogContext;
+
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (BuildContext ctx) {
+        dialogContext = ctx;
+        return AlertDialog(
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const CircularProgressIndicator(),
+              const SizedBox(height: 16),
+              Text(AppLocalizations.of(context)?.translate('exporting_data') ??
+                  'Exporting data...'),
+            ],
+          ),
+        );
+      },
+    );
+
+    try {
+      // Perform export based on format with timeout using enterprise features
+      String filePath;
+
+      // For now, use enterprise export service which includes basic functionality
+      filePath = await _enterpriseExportService
+          .exportWithEnterpriseFeatures(
+        format: format,
+        includeAuditTrail: includeAuditTrail,
+        complianceExport: complianceExport,
+        exportDestination: exportDestination,
+      )
+          .timeout(
+        const Duration(seconds: 30),
+        onTimeout: () {
+          throw Exception('Export operation timed out after 30 seconds');
+        },
+      );
+
+      // Dismiss the dialog
+      if (dialogContext != null && Navigator.canPop(dialogContext!)) {
+        Navigator.pop(dialogContext!);
+      }
+
+      // Show success message with file path
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+                "${AppLocalizations.of(context)?.translate('export_success') ?? 'Data exported successfully'}\n${AppLocalizations.of(context)?.translate('file_saved_to') ?? 'File saved to'}: $filePath"),
+            duration: const Duration(seconds: 10),
+            action: SnackBarAction(
+              label: AppLocalizations.of(context)?.translate('open_folder') ??
+                  'Open Folder',
+              onPressed: () async {
+                // Extract directory path from the file path
+                String directoryPath = filePath.substring(0, filePath.lastIndexOf('/'));
+                // Try to open the file manager at the directory
+                // For now, we'll just show a message since proper file manager integration
+                // requires additional packages like file_picker or flutter_file_manager
+                if (context.mounted) {
+                  // Show a simple dialog to indicate the folder location
+                  showDialog(
+                    context: context,
+                    builder: (BuildContext context) {
+                      return AlertDialog(
+                        title: Text('File Location'),
+                        content: Text('File saved to: $directoryPath'),
+                        actions: [
+                          TextButton(
+                            onPressed: () {
+                              Navigator.of(context).pop();
+                            },
+                            child: Text('OK'),
+                          ),
+                        ],
+                      );
+                    },
+                  );
+                }
+              },
+            ),
+          ),
+        );
+      }
+    } catch (error) {
+      // Dismiss the dialog
+      if (dialogContext != null && Navigator.canPop(dialogContext!)) {
+        Navigator.pop(dialogContext!);
+      }
+
+      // Show error message with error details
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+                '${AppLocalizations.of(context)?.translate('export_failed') ?? 'Failed to export data'}: ${error.toString()}'),
+            duration: const Duration(seconds: 10),
+          ),
+        );
+      }
+    }
+  }
+
   // Helper method to show a snackbar for features that are not yet implemented
   void _showComingSoonSnackBar(BuildContext context) {
     ScaffoldMessenger.of(context).showSnackBar(
@@ -47,6 +240,51 @@ class _SettingsScreenState extends State<SettingsScreen> {
         duration: const Duration(seconds: 2),
       ),
     );
+  }
+
+  // Get enterprise setting from persistent storage
+  Future<bool> _getEnterpriseSetting(String key,
+      {bool defaultValue = false}) async {
+    try {
+      switch (key) {
+        case 'complianceExport':
+          return await SettingsService.getComplianceExport();
+        case 'encryptedExport':
+          return await SettingsService.getEncryptedExport();
+        case 'includeAuditTrail':
+          return await SettingsService.getIncludeAuditTrail();
+        case 'requireExportApproval':
+          return await SettingsService.getRequireExportApproval();
+        case 'autoExport':
+          return await SettingsService.getAutoExport();
+        default:
+          return defaultValue;
+      }
+    } catch (e) {
+      print('Error getting enterprise setting $key: $e');
+      return defaultValue;
+    }
+  }
+
+  Future<String> _getEnterpriseSettingString(String key,
+      {String defaultValue = 'downloads'}) async {
+    try {
+      switch (key) {
+        case 'exportDestination':
+          return await SettingsService.getExportDestination();
+        case 'exportFormat':
+          return await SettingsService.getExportFormat();
+        case 'dataRange':
+          return await SettingsService.getDataRange();
+        case 'autoExportSchedule':
+          return await SettingsService.getAutoExportSchedule();
+        default:
+          return defaultValue;
+      }
+    } catch (e) {
+      print('Error getting enterprise setting string $key: $e');
+      return defaultValue;
+    }
   }
 
   void _showCurrencyDialog(BuildContext context, String currentCurrency) {
@@ -80,7 +318,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
-  void _showCalendarDialog(BuildContext context, CalendarType currentCalendar) {
+  void _showCalendarDialog(
+      BuildContext context, calendar_constants.CalendarType currentCalendar) {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
@@ -92,37 +331,35 @@ class _SettingsScreenState extends State<SettingsScreen> {
           children: [
             ListTile(
               title: const Text('Gregorian'),
-              leading: currentCalendar == CalendarType.gregorian
-                  ? const Icon(Icons.check, color: Colors.green)
-                  : null,
+              leading:
+                  currentCalendar == calendar_constants.CalendarType.gregorian
+                      ? const Icon(Icons.check, color: Colors.green)
+                      : null,
               onTap: () {
-                context
-                    .read<SettingsBloc>()
-                    .add(UpdateCalendarType(CalendarType.gregorian));
+                context.read<SettingsBloc>().add(UpdateCalendarType(
+                    calendar_constants.CalendarType.gregorian));
                 Navigator.pop(context);
               },
             ),
             ListTile(
               title: const Text('Shamsi (Solar)'),
-              leading: currentCalendar == CalendarType.shamsi
+              leading: currentCalendar == calendar_constants.CalendarType.shamsi
                   ? const Icon(Icons.check, color: Colors.green)
                   : null,
               onTap: () {
-                context
-                    .read<SettingsBloc>()
-                    .add(UpdateCalendarType(CalendarType.shamsi));
+                context.read<SettingsBloc>().add(
+                    UpdateCalendarType(calendar_constants.CalendarType.shamsi));
                 Navigator.pop(context);
               },
             ),
             ListTile(
               title: const Text('Hijri (Lunar)'),
-              leading: currentCalendar == CalendarType.qamari
+              leading: currentCalendar == calendar_constants.CalendarType.qamari
                   ? const Icon(Icons.check, color: Colors.green)
                   : null,
               onTap: () {
-                context
-                    .read<SettingsBloc>()
-                    .add(UpdateCalendarType(CalendarType.qamari));
+                context.read<SettingsBloc>().add(
+                    UpdateCalendarType(calendar_constants.CalendarType.qamari));
                 Navigator.pop(context);
               },
             ),
@@ -156,11 +393,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
               onTap: () {
                 context.read<SettingsBloc>().add(UpdateLanguage(entry.key));
                 Navigator.pop(context);
-                if (mounted) {
-                  Navigator.of(context).pushAndRemoveUntil(
-                    MaterialPageRoute(builder: (context) => const MyApp()),
-                    (route) => false,
-                  );
+                // Update the app locale without restarting
+                // Since we can't directly access the main app state,
+                // we'll use a callback if one is provided
+                if (widget.onLanguageChanged != null) {
+                  widget.onLanguageChanged!(Locale(entry.key));
                 }
               },
             );
@@ -257,6 +494,31 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       children: [
                         ListTile(
                           leading: Icon(
+                            Icons.category_outlined,
+                            color: Theme.of(context).colorScheme.primary,
+                          ),
+                          title: Text(
+                            AppLocalizations.of(context)
+                                    ?.translate('categories') ??
+                                'Categories',
+                            style: const TextStyle(fontWeight: FontWeight.w600),
+                          ),
+                          subtitle: Text(AppLocalizations.of(context)
+                                  ?.translate('manage_categories') ??
+                              'Manage your expense and income categories'),
+                          trailing:
+                              const Icon(Icons.arrow_forward_ios, size: 16),
+                          onTap: () {
+                            Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) => const CategoriesScreen(),
+                              ),
+                            );
+                          },
+                        ),
+                        const Divider(height: 1),
+                        ListTile(
+                          leading: Icon(
                             Icons.currency_exchange,
                             color: Theme.of(context).colorScheme.primary,
                           ),
@@ -286,7 +548,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                 'Calendar',
                             style: const TextStyle(fontWeight: FontWeight.w600),
                           ),
-                          subtitle: Text(CalendarConstants
+                          subtitle: Text(calendar_constants.CalendarConstants
                                   .calendarNames[settingsState.calendarType] ??
                               'Shamsi (Solar)'),
                           trailing:
@@ -312,6 +574,46 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               const Icon(Icons.arrow_forward_ios, size: 16),
                           onTap: () => _showLanguageDialog(
                               context, settingsState.language),
+                        ),
+                        const Divider(height: 1),
+                        ListTile(
+                          leading: Icon(
+                            Icons.file_download,
+                            color: Theme.of(context).colorScheme.primary,
+                          ),
+                          title: Text(
+                            AppLocalizations.of(context)
+                                    ?.translate('export_data') ??
+                                'Export Data',
+                            style: const TextStyle(fontWeight: FontWeight.w600),
+                          ),
+                          trailing:
+                              const Icon(Icons.arrow_forward_ios, size: 16),
+                          onTap: () => _showExportOptionsDialog(context),
+                        ),
+                        const Divider(height: 1),
+                        ListTile(
+                          leading: Icon(
+                            Icons.delete_outline,
+                            color: Theme.of(context).colorScheme.primary,
+                          ),
+                          title: Text(
+                            AppLocalizations.of(context)?.translate('trash') ??
+                                'Trash',
+                            style: const TextStyle(fontWeight: FontWeight.w600),
+                          ),
+                          subtitle: Text(AppLocalizations.of(context)
+                                  ?.translate('items_will_appear_here') ??
+                              'Deleted items will appear here'),
+                          trailing:
+                              const Icon(Icons.arrow_forward_ios, size: 16),
+                          onTap: () {
+                            Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) => const TrashScreen(),
+                              ),
+                            );
+                          },
                         ),
                       ],
                     ),
@@ -388,6 +690,24 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         child: Column(
                           children: [
                             ListTile(
+                              leading: const Icon(Icons.file_download),
+                              title: Text(AppLocalizations.of(context)
+                                      ?.translate('export_settings') ??
+                                  'Export Settings'),
+                              trailing:
+                                  const Icon(Icons.arrow_forward_ios, size: 16),
+                              onTap: () {
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (context) =>
+                                        const ExportSettingsScreen(),
+                                  ),
+                                );
+                              },
+                            ),
+                            const Divider(height: 1),
+                            ListTile(
                               leading: const Icon(Icons.backup),
                               title: Text(AppLocalizations.of(context)
                                       ?.translate('backup') ??
@@ -425,29 +745,25 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                   'Security'),
                               trailing:
                                   const Icon(Icons.arrow_forward_ios, size: 16),
-                              onTap: () =>
-                                  _showComingSoonSnackBar(context), // Updated
+                              onTap: () {
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (context) =>
+                                        const EnterpriseSecuritySettingsScreen(),
+                                  ),
+                                );
+                              },
                             ),
                           ],
                         ),
                       ),
                       const SizedBox(height: 16),
-                      // --- REPORTS & PLANNING ---
+                      // --- REPORTS & PLANNING (excluding export data) ---
                       Card(
                         margin: const EdgeInsets.fromLTRB(8.0, 0, 8.0, 8.0),
                         child: Column(
                           children: [
-                            ListTile(
-                              leading: const Icon(Icons.file_download),
-                              title: Text(AppLocalizations.of(context)
-                                      ?.translate('export_data') ??
-                                  'Export Data'),
-                              trailing:
-                                  const Icon(Icons.arrow_forward_ios, size: 16),
-                              onTap: () =>
-                                  _showComingSoonSnackBar(context), // Updated
-                            ),
-                            const Divider(height: 1),
                             ListTile(
                               leading: const Icon(Icons.analytics),
                               title: Text(AppLocalizations.of(context)

@@ -7,6 +7,7 @@ class Expense extends Equatable {
   final DateTime date;
   final String category;
   final int accountId;
+  final bool isDeleted;
 
   const Expense({
     this.id,
@@ -15,8 +16,9 @@ class Expense extends Equatable {
     required this.date,
     required this.category,
     this.accountId = 1,
+    this.isDeleted = false,
   });
 
   @override
-  List<Object?> get props => [id, title, amount, date, category, accountId];
+  List<Object?> get props => [id, title, amount, date, category, accountId, isDeleted];
 }

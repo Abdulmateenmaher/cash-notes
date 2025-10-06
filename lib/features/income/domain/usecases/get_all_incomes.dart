@@ -5,13 +5,23 @@ import 'package:cash_notes/features/income/domain/repositories/income_repository
 
 import '../entities/income_entity.dart';
 
-class GetAllIncomes implements UseCase<List<IncomeEntity>, NoParams> {
+class GetIncomesParams {
+  final int? accountId;
+  
+  GetIncomesParams({this.accountId});
+}
+
+class GetAllIncomes implements UseCase<List<IncomeEntity>, GetIncomesParams> {
   final IncomeRepository repository;
 
   GetAllIncomes(this.repository);
 
   @override
-  Future<Either<Failure, List<IncomeEntity>>> call(NoParams params) async {
-    return await repository.getAllIncomes();
+  Future<Either<Failure, List<IncomeEntity>>> call(GetIncomesParams params) async {
+    if (params.accountId != null) {
+      return await repository.getIncomesByAccountId(params.accountId!);
+    } else {
+      return await repository.getAllIncomes();
+    }
   }
 }

@@ -1,3 +1,4 @@
+import 'package:cash_notes/core/database/database_manager.dart';
 import 'package:cash_notes/core/services/settings_service.dart';
 import 'package:cash_notes/core/widgets/localized_date_widgets.dart';
 
@@ -12,6 +13,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/localization/app_localizations.dart';
+import '../../../categories/presentation/screen/add_edit_categories_screen.dart';
 
 class AddEditExpenseScreen extends StatefulWidget {
   final Expense? expense;
@@ -48,7 +50,7 @@ class _AddEditExpenseScreenState extends State<AddEditExpenseScreen> {
       _title = '';
       _amount = 0.0;
       _date = DateTime.now();
-      _category = '';
+      _category = ''; // This will be handled properly by the dropdown
     }
 
     _loadCurrency();
@@ -56,7 +58,7 @@ class _AddEditExpenseScreenState extends State<AddEditExpenseScreen> {
 
   void _loadCurrency() async {
     final currency = await SettingsService.getCurrency();
-    final accounts = await DatabaseHelper.instance.readAllAccounts();
+    final accounts = await DatabaseManager().accountsDatabaseHelper.readAllAccounts();
     if (mounted) {
       setState(() {
         _selectedCurrency = currency;
@@ -250,37 +252,211 @@ class _AddEditExpenseScreenState extends State<AddEditExpenseScreen> {
                         },
                       ),
                       const SizedBox(height: 16),
-                      DropdownButtonFormField<String>(
-                        key: ValueKey(_accounts.length),
-                        value: _accounts.isNotEmpty &&
-                                _selectedAccount != null &&
-                                _accounts.any((acc) =>
-                                    acc['id'].toString() == _selectedAccount)
-                            ? _selectedAccount
-                            : null,
-                        decoration: InputDecoration(
-                          labelText: AppLocalizations.of(context)
-                                  ?.translate('account') ??
-                              'Account',
-                          prefixIcon: const Icon(Icons.account_balance_wallet),
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                        ),
-                        items: _accounts
-                            .map((account) => DropdownMenuItem(
-                                  value: account['id'].toString(),
-                                  child: Text(account['name']),
-                                ))
-                            .toList(),
-                        onChanged: (value) {
-                          setState(() => _selectedAccount = value);
-                        },
-                        validator: (value) {
-                          if (value == null || value.isEmpty) {
-                            return '${AppLocalizations.of(context)?.translate('please_select') ?? 'Please select'} ${AppLocalizations.of(context)?.translate('account')?.toLowerCase() ?? 'account'}';
+                      // Create and return the account dropdown
+                      Builder(
+                        builder: (context) {
+                          // Only render dropdown if accounts are loaded
+                          if (_accounts.isEmpty && (_selectedAccount == null || _selectedAccount == '')) {
+                            // If no accounts exist, initialize _selectedAccount to the "add new" option
+                            _selectedAccount = '__add_new_account__';
+                          } else if (_accounts.isNotEmpty && (_selectedAccount == null || _selectedAccount == '')) {
+                            // If accounts exist but none selected, select the first one
+                            _selectedAccount = _accounts.first['id'].toString();
                           }
-                          return null;
+                          
+                          // Create list of account dropdown items including the "Add New" option
+                          List<DropdownMenuItem<String>> accountItems = _accounts.map((account) {
+                            return DropdownMenuItem<String>(
+                              value: account['id'].toString(),
+                              child: Text(account['name']),
+                            );
+                          }).toList();
+                          
+                          // Add the "Add New Account" option if there are accounts
+                          if (_accounts.isNotEmpty) {
+                            accountItems.add(
+                              DropdownMenuItem<String>(
+                                value: '__add_new_account__', // Special value to identify the "add new" option
+                                child: Row(
+                                  children: [
+                                    const Icon(Icons.add, size: 18),
+                                    const SizedBox(width: 8),
+                                    Text(
+                                      AppLocalizations.of(context)?.translate('add_new_account') ??
+                                      'Add New Account',
+                                      style: TextStyle(
+                                        color: Theme.of(context).colorScheme.primary,
+                                        fontWeight: FontWeight.w500,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            );
+                          }
+                          
+                          // Ensure the selected value is valid
+                          String? selectedValue = _selectedAccount;
+                          if (_selectedAccount != null && _selectedAccount != '__add_new_account__' && _selectedAccount!.isNotEmpty) {
+                            bool isValidSelection = _accounts.any((account) => account['id'].toString() == _selectedAccount);
+                            if (isValidSelection) {
+                              selectedValue = _selectedAccount;
+                            } else if (_accounts.isNotEmpty) {
+                              selectedValue = _accounts.first['id'].toString(); // Set to first account if valid selection not found
+                              // Update the _selectedAccount to match
+                              _selectedAccount = selectedValue;
+                            }
+                          } else if (_selectedAccount == null || _selectedAccount == '' || _selectedAccount == '__add_new_account__') {
+                            if (_accounts.isNotEmpty) {
+                              selectedValue = _accounts.first['id'].toString(); // Set to first account if null or empty
+                              _selectedAccount = selectedValue; // Update the _selectedAccount to match
+                            } else {
+                              selectedValue = '__add_new_account__'; // Use add new option if no accounts
+                              _selectedAccount = selectedValue; // Update the _selectedAccount to match
+                            }
+                          }
+                          
+                          // Make sure selectedValue is valid for the dropdown items
+                          if (selectedValue != null && selectedValue != '__add_new_account__') {
+                            bool isValidSelection = _accounts.any((account) => account['id'].toString() == selectedValue);
+                            if (!isValidSelection && _accounts.isNotEmpty) {
+                              selectedValue = _accounts.first['id'].toString();
+                              _selectedAccount = selectedValue;
+                            }
+                          }
+                          
+                          return DropdownButtonFormField<String>(
+                            value: selectedValue,
+                            decoration: InputDecoration(
+                              labelText: AppLocalizations.of(context)
+                                      ?.translate('account') ??
+                                  'Account',
+                              prefixIcon: const Icon(Icons.account_balance_wallet),
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                            ),
+                            items: _accounts.isNotEmpty
+                              ? accountItems
+                              : [
+                                  DropdownMenuItem<String>(
+                                    value: '__add_new_account__', // Special value to identify the "add new" option
+                                    child: Row(
+                                      children: [
+                                        const Icon(Icons.add, size: 18),
+                                        const SizedBox(width: 8),
+                                        Text(
+                                          AppLocalizations.of(context)?.translate('add_new_account') ??
+                                          'Add New Account',
+                                          style: TextStyle(
+                                            color: Theme.of(context).colorScheme.primary,
+                                            fontWeight: FontWeight.w500,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                            onChanged: (value) async {
+                              if (value == '__add_new_account__') {
+                                // Show account creation dialog
+                                final nameController = TextEditingController();
+                                final balanceController = TextEditingController();
+                                String selectedCurrency = _selectedCurrency;
+                                DateTime? startDate;
+                                DateTime? endDate;
+
+                                await showDialog(
+                                  context: context,
+                                  builder: (context) => StatefulBuilder(
+                                    builder: (context, setDialogState) => AlertDialog(
+                                      title: Text(AppLocalizations.of(context)?.translate('add_account') ?? 'Add Account'),
+                                      content: SingleChildScrollView(
+                                        child: Column(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            TextField(
+                                              controller: nameController,
+                                              textDirection: TextDirection.ltr,
+                                              decoration: InputDecoration(
+                                                labelText: AppLocalizations.of(context)?.translate('name') ?? 'Name',
+                                                border: const OutlineInputBorder(),
+                                              ),
+                                            ),
+                                            const SizedBox(height: 16),
+                                            TextField(
+                                              controller: balanceController,
+                                              keyboardType: TextInputType.number,
+                                              decoration: InputDecoration(
+                                                labelText: AppLocalizations.of(context)?.translate('amount') ?? 'Initial Amount',
+                                                border: const OutlineInputBorder(),
+                                              ),
+                                            ),
+                                            const SizedBox(height: 16),
+                                            DropdownButtonFormField<String>(
+                                              value: selectedCurrency,
+                                              decoration: InputDecoration(
+                                                labelText: AppLocalizations.of(context)?.translate('currency') ?? 'Currency',
+                                                border: const OutlineInputBorder(),
+                                              ),
+                                              items: Currencies.currencies.entries.map((entry) {
+                                                return DropdownMenuItem(
+                                                  value: entry.key,
+                                                  child: Text('${entry.value} (${Currencies.symbols[entry.key]})'),
+                                                );
+                                              }).toList(),
+                                              onChanged: (value) => setDialogState(() => selectedCurrency = value!),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                      actions: [
+                                        TextButton(
+                                          onPressed: () => Navigator.pop(context),
+                                          child: Text(AppLocalizations.of(context)?.translate('cancel') ?? 'Cancel'),
+                                        ),
+                                        TextButton(
+                                          onPressed: () async {
+                                            if (nameController.text.isNotEmpty) {
+                                              await DatabaseManager().accountsDatabaseHelper.createAccount({
+                                                'name': nameController.text,
+                                                'type': 'Cash',
+                                                'balance': double.tryParse(balanceController.text) ?? 0.0,
+                                                'currency': selectedCurrency,
+                                                'start_date': startDate?.toIso8601String(),
+                                                'end_date': endDate?.toIso8601String(),
+                                              });
+                                              Navigator.pop(context);
+                                              // Reload accounts
+                                              final accounts = await DatabaseManager().accountsDatabaseHelper.readAllAccounts();
+                                              if (mounted) {
+                                                setState(() {
+                                                  _accounts = accounts;
+                                                  // Set the newly created account as selected
+                                                  if (accounts.isNotEmpty) {
+                                                    _selectedAccount = accounts.last['id'].toString();
+                                                  }
+                                                });
+                                              }
+                                            }
+                                          },
+                                          child: Text(AppLocalizations.of(context)?.translate('add') ?? 'Add'),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                );
+                              } else {
+                                setState(() => _selectedAccount = value);
+                              }
+                            },
+                            validator: (value) {
+                              if (value == null || value == '' || value == '__add_new_account__') {
+                                return '${AppLocalizations.of(context)?.translate('please_select') ?? 'Please select'} ${AppLocalizations.of(context)?.translate('account')?.toLowerCase() ?? 'account'}';
+                              }
+                              return null;
+                            },
+                          );
                         },
                       ),
                       // const SizedBox(height: 16),
@@ -307,8 +483,37 @@ class _AddEditExpenseScreenState extends State<AddEditExpenseScreen> {
                       BlocBuilder<CategoryBloc, CategoryState>(
                         builder: (context, state) {
                           if (state is CategoryLoaded) {
+                            // Create list of dropdown items including the "Add New" option
+                            List<DropdownMenuItem<String>> categoryItems = state.categories.map((category) {
+                              return DropdownMenuItem<String>(
+                                value: category.name,
+                                child: Text(category.name),
+                              );
+                            }).toList();
+                            
+                            // Add the "Add New Category" option
+                            categoryItems.add(
+                              DropdownMenuItem<String>(
+                                value: '__add_new_category__', // Special value to identify the "add new" option
+                                child: Row(
+                                  children: [
+                                    const Icon(Icons.add, size: 18),
+                                    const SizedBox(width: 8),
+                                    Text(
+                                      AppLocalizations.of(context)?.translate('add_new_category') ??
+                                      'Add New Category',
+                                      style: TextStyle(
+                                        color: Theme.of(context).colorScheme.primary,
+                                        fontWeight: FontWeight.w500,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            );
+                            
                             return DropdownButtonFormField<String>(
-                              value: _category.isEmpty ? null : _category,
+                              value: (_category == '__add_new_category__' || _category.isEmpty) ? null : _category,
                               decoration: InputDecoration(
                                 labelText: AppLocalizations.of(context)
                                         ?.translate('category') ??
@@ -318,45 +523,94 @@ class _AddEditExpenseScreenState extends State<AddEditExpenseScreen> {
                                   borderRadius: BorderRadius.circular(12),
                                 ),
                               ),
-                              items: state.categories.map((category) {
-                                return DropdownMenuItem<String>(
-                                  value: category.name,
-                                  child: Text(category.name),
-                                );
-                              }).toList(),
-                              onChanged: (value) {
-                                setState(() {
-                                  _category = value ?? '';
-                                });
+                              items: categoryItems,
+                              onChanged: (value) async {
+                                if (value == '__add_new_category__') {
+                                  // Navigate to add category screen
+                                  await Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (context) => const AddEditCategoriesScreen(),
+                                    ),
+                                  );
+                                  // Refresh categories after returning from the category screen
+                                  context.read<CategoryBloc>().add(LoadCategoriesEvent());
+                                } else {
+                                  setState(() {
+                                    _category = value ?? '';
+                                  });
+                                }
                               },
                               validator: (value) {
-                                if (value == null || value.isEmpty) {
+                                if (value == null || value.isEmpty || value == '__add_new_category__') {
                                   return '${AppLocalizations.of(context)?.translate('please_select') ?? 'Please select'} ${AppLocalizations.of(context)?.translate('category')?.toLowerCase() ?? 'category'}';
                                 }
                                 return null;
                               },
                             );
-                          }
-                          return TextFormField(
-                            initialValue: _category,
-                            textDirection: TextDirection.ltr,
-                            decoration: InputDecoration(
-                              labelText: AppLocalizations.of(context)
-                                      ?.translate('category') ??
-                                  'Category',
-                              prefixIcon: const Icon(Icons.category),
-                              border: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(12),
+                          } else if (state is CategoryLoading) {
+                            return const Padding(
+                              padding: EdgeInsets.symmetric(vertical: 8.0),
+                              child: Center(
+                                child: CircularProgressIndicator(),
                               ),
-                            ),
-                            validator: (value) {
-                              if (value == null || value.isEmpty) {
-                                return '${AppLocalizations.of(context)?.translate('please_enter') ?? 'Please enter'} ${AppLocalizations.of(context)?.translate('category')?.toLowerCase() ?? 'category'}';
-                              }
-                              return null;
-                            },
-                            onSaved: (value) => _category = value!,
-                          );
+                            );
+                          } else if (state is CategoryError) {
+                            return Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                TextFormField(
+                                  initialValue: _category,
+                                  textDirection: TextDirection.ltr,
+                                  decoration: InputDecoration(
+                                    labelText: AppLocalizations.of(context)
+                                            ?.translate('category') ??
+                                        'Category',
+                                    prefixIcon: const Icon(Icons.category),
+                                    border: OutlineInputBorder(
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
+                                  ),
+                                  validator: (value) {
+                                    if (value == null || value.isEmpty) {
+                                      return '${AppLocalizations.of(context)?.translate('please_enter') ?? 'Please enter'} ${AppLocalizations.of(context)?.translate('category')?.toLowerCase() ?? 'category'}';
+                                    }
+                                    return null;
+                                  },
+                                  onSaved: (value) => _category = value!,
+                                ),
+                                const SizedBox(height: 8),
+                                Text(
+                                  state.message,
+                                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                                    color: Theme.of(context).colorScheme.error,
+                                  ),
+                                ),
+                              ],
+                            );
+                          } else {
+                            // Fallback to text field
+                            return TextFormField(
+                              initialValue: _category,
+                              textDirection: TextDirection.ltr,
+                              decoration: InputDecoration(
+                                labelText: AppLocalizations.of(context)
+                                        ?.translate('category') ??
+                                    'Category',
+                                prefixIcon: const Icon(Icons.category),
+                                border: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                              ),
+                              validator: (value) {
+                                if (value == null || value.isEmpty) {
+                                  return '${AppLocalizations.of(context)?.translate('please_enter') ?? 'Please enter'} ${AppLocalizations.of(context)?.translate('category')?.toLowerCase() ?? 'category'}';
+                                }
+                                return null;
+                              },
+                              onSaved: (value) => _category = value!,
+                            );
+                          }
                         },
                       ),
                     ],

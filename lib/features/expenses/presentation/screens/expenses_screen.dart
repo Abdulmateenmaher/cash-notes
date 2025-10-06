@@ -2,7 +2,6 @@ import 'package:cash_notes/core/widgets/date_picker_dialogs.dart';
 
 import '../bloc/expense_bloc.dart';
 import 'add_edit_expense_screen.dart';
-import 'expense_statistics_screen.dart';
 import '../widgets/expense_list_item.dart';
 import '../widgets/expense_filter_widget.dart';
 import '../../../../core/localization/app_localizations.dart';
@@ -221,8 +220,14 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
   }
 
   Widget _buildSummaryWidget() {
+    return _buildSummaryContent();
+  }
+
+  Widget _buildSummaryContent() {
+    // Create the summary content with translucent/transient styling
+    Widget summaryContent;
     if (_selectedAccount == null || _accounts.isEmpty) {
-      return FutureBuilder<Map<String, double>>(
+      summaryContent = FutureBuilder<Map<String, double>>(
         future: _getAllAccountsSummary(),
         builder: (context, snapshot) {
           if (snapshot.hasData) {
@@ -236,144 +241,490 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
             return Container(
               padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.2),
+                color: Theme.of(context)
+                    .appBarTheme
+                    .backgroundColor
+                    ?.withValues(alpha: 0.1),
                 borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: Theme.of(context).dividerColor.withValues(alpha: 0.1),
+                  width: 0.5,
+                ),
               ),
               child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceAround,
+                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                 children: [
-                  Column(
-                    children: [
-                      Text(
-                          AppLocalizations.of(context)
-                                  ?.translate('total_balance') ??
-                              'Total Balance',
-                          style:
-                              TextStyle(color: Colors.white70, fontSize: 12)),
-                      Text(
-                          '${Currencies.symbols[currency]}${totalBalance.toStringAsFixed(2)}',
-                          style: TextStyle(
-                              color: Colors.white,
-                              fontWeight: FontWeight.bold)),
-                    ],
+                  Expanded(
+                    child: Column(
+                      children: [
+                        Text(
+                            AppLocalizations.of(context)
+                                    ?.translate('total_balance') ??
+                                'Total Balance',
+                            style: TextStyle(
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .onSurfaceVariant,
+                                fontSize: 14,
+                                fontWeight: FontWeight.w500)),
+                        const SizedBox(height: 4),
+                        Text(
+                            '${Currencies.symbols[currency]}${totalBalance.toStringAsFixed(2)}',
+                            style: TextStyle(
+                                color: Theme.of(context).colorScheme.onSurface,
+                                fontSize: 12,
+                                fontWeight: FontWeight.bold)),
+                      ],
+                    ),
                   ),
-                  Column(
-                    children: [
-                      Text(
-                          AppLocalizations.of(context)?.translate('spent') ??
-                              'Spent',
-                          style:
-                              TextStyle(color: Colors.white70, fontSize: 12)),
-                      Text(
-                          '${Currencies.symbols[currency]}${totalExpenses.toStringAsFixed(2)}',
-                          style: TextStyle(
-                              color: Colors.red.shade200,
-                              fontWeight: FontWeight.bold)),
-                    ],
+                  Container(
+                    width: 1,
+                    height: 35,
+                    color:
+                        Theme.of(context).dividerColor.withValues(alpha: 0.3),
                   ),
-                  Column(
-                    children: [
-                      Text(
-                          AppLocalizations.of(context)
-                                  ?.translate('remaining') ??
-                              'Remaining',
-                          style:
-                              TextStyle(color: Colors.white70, fontSize: 12)),
-                      Text(
-                          '${Currencies.symbols[currency]}${remaining.toStringAsFixed(2)}',
-                          style: TextStyle(
-                              color: remaining >= 0
-                                  ? Colors.green.shade200
-                                  : Colors.red.shade200,
-                              fontWeight: FontWeight.bold)),
-                    ],
+                  Expanded(
+                    child: Column(
+                      children: [
+                        Text(
+                            AppLocalizations.of(context)?.translate('spent') ??
+                                'Spent',
+                            style: TextStyle(
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .onSurfaceVariant,
+                                fontSize: 14,
+                                fontWeight: FontWeight.w500)),
+                        const SizedBox(height: 4),
+                        Text(
+                            '${Currencies.symbols[currency]}${totalExpenses.toStringAsFixed(2)}',
+                            style: TextStyle(
+                                color: Theme.of(context).colorScheme.error,
+                                fontSize: 12,
+                                fontWeight: FontWeight.bold)),
+                      ],
+                    ),
+                  ),
+                  Container(
+                    width: 1,
+                    height: 35,
+                    color:
+                        Theme.of(context).dividerColor.withValues(alpha: 0.3),
+                  ),
+                  Expanded(
+                    child: Column(
+                      children: [
+                        Text(
+                            AppLocalizations.of(context)
+                                    ?.translate('remaining') ??
+                                'Remaining',
+                            style: TextStyle(
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .onSurfaceVariant,
+                                fontSize: 14,
+                                fontWeight: FontWeight.w500)),
+                        const SizedBox(height: 4),
+                        Text(
+                            '${Currencies.symbols[currency]}${remaining.toStringAsFixed(2)}',
+                            style: TextStyle(
+                                color: remaining >= 0
+                                    ? Theme.of(context).colorScheme.tertiary
+                                    : Theme.of(context).colorScheme.error,
+                                fontSize: 12,
+                                fontWeight: FontWeight.bold)),
+                      ],
+                    ),
                   ),
                 ],
               ),
             );
           }
           return Container(
-            padding: const EdgeInsets.all(12),
+            padding: const EdgeInsets.all(8),
             decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.2),
+              color: Theme.of(context)
+                  .appBarTheme
+                  .backgroundColor
+                  ?.withValues(alpha: 0.2),
               borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                color: Theme.of(context).dividerColor.withValues(alpha: 0.3),
+                width: 0.5,
+              ),
             ),
             child: Center(
-                child: CircularProgressIndicator(
-                    color: Colors.white.withValues(alpha: 0.2))),
+              child: SizedBox(
+                  width: 20,
+                  height: 20,
+                  child: CircularProgressIndicator(
+                      valueColor: AlwaysStoppedAnimation<Color>(
+                          Theme.of(context).colorScheme.primary),
+                      strokeWidth: 2)),
+            ),
+          );
+        },
+      );
+    } else {
+      summaryContent = FutureBuilder<Map<String, double>>(
+        future: _getAccountSummary(),
+        builder: (context, snapshot) {
+          if (snapshot.hasData) {
+            final data = snapshot.data!;
+            final totalBalance = data['totalBalance'] ?? 0.0;
+            final spentAmount = data['spent'] ?? 0.0;
+            final remaining = totalBalance - spentAmount;
+            final account = _accounts
+                .firstWhere((acc) => acc['id'].toString() == _selectedAccount);
+            final currency = account['currency'];
+            return Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: Theme.of(context)
+                    .appBarTheme
+                    .backgroundColor
+                    ?.withValues(alpha: 0.1),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: Theme.of(context).dividerColor.withValues(alpha: 0.3),
+                  width: 0.5,
+                ),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                children: [
+                  Expanded(
+                    child: Column(
+                      children: [
+                        Text(
+                            AppLocalizations.of(context)
+                                    ?.translate('total_balance') ??
+                                'Total Balance',
+                            style: TextStyle(
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .onSurfaceVariant,
+                                fontSize: 14,
+                                fontWeight: FontWeight.w500)),
+                        const SizedBox(height: 4),
+                        Text(
+                            '${Currencies.symbols[currency]}${totalBalance.toStringAsFixed(2)}',
+                            style: TextStyle(
+                                color: Theme.of(context).colorScheme.onSurface,
+                                fontSize: 12,
+                                fontWeight: FontWeight.bold)),
+                      ],
+                    ),
+                  ),
+                  Container(
+                    width: 1,
+                    height: 35,
+                    color:
+                        Theme.of(context).dividerColor.withValues(alpha: 0.3),
+                  ),
+                  Expanded(
+                    child: Column(
+                      children: [
+                        Text(
+                            AppLocalizations.of(context)?.translate('spent') ??
+                                'Spent',
+                            style: TextStyle(
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .onSurfaceVariant,
+                                fontSize: 14,
+                                fontWeight: FontWeight.w500)),
+                        const SizedBox(height: 4),
+                        Text(
+                            '${Currencies.symbols[currency]}${spentAmount.toStringAsFixed(2)}',
+                            style: TextStyle(
+                                color: Theme.of(context).colorScheme.error,
+                                fontSize: 12,
+                                fontWeight: FontWeight.bold)),
+                      ],
+                    ),
+                  ),
+                  Container(
+                    width: 1,
+                    height: 35,
+                    color:
+                        Theme.of(context).dividerColor.withValues(alpha: 0.3),
+                  ),
+                  Expanded(
+                    child: Column(
+                      children: [
+                        Text(
+                            AppLocalizations.of(context)
+                                    ?.translate('remaining') ??
+                                'Remaining',
+                            style: TextStyle(
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .onSurfaceVariant,
+                                fontSize: 14,
+                                fontWeight: FontWeight.w500)),
+                        const SizedBox(height: 4),
+                        Text(
+                            '${Currencies.symbols[currency]}${remaining.toStringAsFixed(2)}',
+                            style: TextStyle(
+                                color: remaining >= 0
+                                    ? Theme.of(context).colorScheme.tertiary
+                                    : Theme.of(context).colorScheme.error,
+                                fontSize: 12,
+                                fontWeight: FontWeight.bold)),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            );
+          }
+          return Container(
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(
+              color: Theme.of(context)
+                  .appBarTheme
+                  .backgroundColor
+                  ?.withValues(alpha: 0.2),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                color: Theme.of(context).dividerColor.withValues(alpha: 0.3),
+                width: 0.5,
+              ),
+            ),
+            child: Center(
+              child: SizedBox(
+                  width: 20,
+                  height: 20,
+                  child: CircularProgressIndicator(
+                      valueColor: AlwaysStoppedAnimation<Color>(
+                          Theme.of(context).colorScheme.primary),
+                      strokeWidth: 2)),
+            ),
           );
         },
       );
     }
-    return FutureBuilder<Map<String, double>>(
-      future: _getAccountSummary(),
-      builder: (context, snapshot) {
-        if (snapshot.hasData) {
-          final data = snapshot.data!;
-          final totalBalance = data['totalBalance'] ?? 0.0;
-          final spentAmount = data['spent'] ?? 0.0;
-          final remaining = totalBalance - spentAmount;
-          final account = _accounts
-              .firstWhere((acc) => acc['id'].toString() == _selectedAccount);
-          final currency = account['currency'];
-          return Container(
-            padding: EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.2),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceAround,
-              children: [
-                Column(
-                  children: [
-                    Text(
+
+    return summaryContent;
+  }
+
+  Widget _buildFilterContent() {
+    // Create the filter content with translucent/transient styling as a proper card
+    Widget filterContent = Container(
+      margin: const EdgeInsets.all(5),
+      decoration: BoxDecoration(
+        color: Theme.of(context).cardColor.withValues(alpha: 0.2),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: Theme.of(context).dividerColor.withValues(alpha: 0.3),
+          width: 0.5,
+        ),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 12),
+        child: Row(
+          children: [
+            // ACCOUNT FILTER
+            Expanded(
+              flex: 1, // 👈 Equal width for both filters
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 2),
+                constraints: const BoxConstraints(minWidth: 160),
+                child: DropdownButtonFormField<String>(
+                  value: _selectedAccount,
+                  decoration: InputDecoration(
+                    labelText:
+                        AppLocalizations.of(context)?.translate('account') ??
+                            'Account',
+                    prefixIcon: Icon(Icons.account_balance_wallet,
+                        size: 18, color: Theme.of(context).colorScheme.primary),
+                    contentPadding:
+                        const EdgeInsets.symmetric(horizontal: 6, vertical: 12),
+                    isDense: true,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(8),
+                      borderSide: BorderSide(
+                          color: Theme.of(context)
+                              .dividerColor
+                              .withValues(alpha: 0.3),
+                          width: 0.5),
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(8),
+                      borderSide: BorderSide(
+                          color: Theme.of(context)
+                              .dividerColor
+                              .withValues(alpha: 0.3),
+                          width: 0.5),
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(8),
+                      borderSide: BorderSide(
+                          color: Theme.of(context).colorScheme.primary,
+                          width: 1),
+                    ),
+                    labelStyle: TextStyle(
+                        fontSize: 12,
+                        color: Theme.of(context).colorScheme.onSurfaceVariant),
+                  ),
+                  dropdownColor: Theme.of(context).scaffoldBackgroundColor,
+                  iconEnabledColor: Theme.of(context).colorScheme.primary,
+                  style: TextStyle(
+                      color: Theme.of(context).colorScheme.onSurface,
+                      fontSize: 12),
+                  isExpanded: true,
+                  items: [
+                    DropdownMenuItem(
+                      value: null,
+                      child: Text(
                         AppLocalizations.of(context)
-                                ?.translate('total_balance') ??
-                            'Total Balance',
+                                ?.translate('all_accounts') ??
+                            'All Accounts',
                         style: TextStyle(
-                            color: const Color.fromARGB(255, 255, 255, 255),
-                            fontSize: 12)),
-                    Text(
-                        '${Currencies.symbols[currency]}${totalBalance.toStringAsFixed(2)}',
-                        style: TextStyle(
-                            color: Colors.white, fontWeight: FontWeight.bold)),
+                            fontSize: 12,
+                            color: Theme.of(context).colorScheme.onSurface),
+                      ),
+                    ),
+                    ..._accounts.map(
+                      (account) => DropdownMenuItem(
+                        value: account['id'].toString(),
+                        child: Text(
+                          account['name'],
+                          style: TextStyle(
+                              fontSize: 12,
+                              color: Theme.of(context).colorScheme.onSurface),
+                        ),
+                      ),
+                    ),
                   ],
+                  onChanged: (value) {
+                    setState(() => _selectedAccount = value);
+                    if (value == null) {
+                      context.read<ExpenseBloc>().add(LoadExpenses());
+                    } else {
+                      context
+                          .read<ExpenseBloc>()
+                          .add(LoadExpensesByAccount(int.parse(value)));
+                    }
+                  },
                 ),
-                Column(
-                  children: [
-                    Text(
-                        AppLocalizations.of(context)?.translate('spent') ??
-                            'Spent',
-                        style: TextStyle(color: Colors.white, fontSize: 12)),
-                    Text(
-                        '${Currencies.symbols[currency]}${spentAmount.toStringAsFixed(2)}',
-                        style: TextStyle(
-                            color: Colors.red, fontWeight: FontWeight.bold)),
-                  ],
-                ),
-                Column(
-                  children: [
-                    Text(
-                        AppLocalizations.of(context)?.translate('remaining') ??
-                            'Remaining',
-                        style: TextStyle(color: Colors.white, fontSize: 12)),
-                    Text(
-                        '${Currencies.symbols[currency]}${remaining.toStringAsFixed(2)}',
-                        style: TextStyle(
-                            color: remaining >= 0
-                                ? Colors.green
-                                : Colors.red.shade200,
-                            fontWeight: FontWeight.bold)),
-                  ],
-                ),
-              ],
+              ),
             ),
-          );
-        }
-        return const SizedBox.shrink();
-      },
+
+            const SizedBox(width: 8),
+
+            // TIME FILTER
+            Expanded(
+              flex: 1, // 👈 Equal width for both filters
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                constraints: const BoxConstraints(minWidth: 160),
+                child: DropdownButtonFormField<FilterType>(
+                  value: _selectedFilter,
+                  decoration: InputDecoration(
+                    labelText: AppLocalizations.of(context)
+                            ?.translate('filter_by_time') ??
+                        'Time',
+                    prefixIcon: Icon(Icons.access_time,
+                        size: 18, color: Theme.of(context).colorScheme.primary),
+                    contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 12, vertical: 12),
+                    isDense: true,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(8),
+                      borderSide: BorderSide(
+                          color: Theme.of(context)
+                              .dividerColor
+                              .withValues(alpha: 0.3),
+                          width: 0.5),
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(8),
+                      borderSide: BorderSide(
+                          color: Theme.of(context)
+                              .dividerColor
+                              .withValues(alpha: 0.3),
+                          width: 0.5),
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(8),
+                      borderSide: BorderSide(
+                          color: Theme.of(context).colorScheme.primary,
+                          width: 1),
+                    ),
+                    labelStyle: TextStyle(
+                        fontSize: 12,
+                        color: Theme.of(context).colorScheme.onSurfaceVariant),
+                  ),
+                  dropdownColor: Theme.of(context).scaffoldBackgroundColor,
+                  iconEnabledColor: Theme.of(context).colorScheme.primary,
+                  style: TextStyle(
+                      color: Theme.of(context).colorScheme.onSurface,
+                      fontSize: 12),
+                  isExpanded: true,
+                  items: FilterType.values.map((filter) {
+                    return DropdownMenuItem(
+                      value: filter,
+                      child: Text(
+                        _getFilterDisplayName(filter),
+                        style: TextStyle(
+                            fontSize: 12,
+                            color: Theme.of(context).colorScheme.onSurface),
+                      ),
+                    );
+                  }).toList(),
+                  onChanged: (FilterType? value) {
+                    if (value != null) {
+                      setState(() => _selectedFilter = value);
+                      if (value == FilterType.custom) {
+                        _selectDateRange();
+                      } else {
+                        setState(() => _dateRange = null);
+                        final accountId = _selectedAccount != null
+                            ? int.parse(_selectedAccount!)
+                            : null;
+                        context.read<ExpenseBloc>().add(FilterExpensesEvent(
+                            value, null,
+                            accountId: accountId));
+                      }
+                    }
+                  },
+                ),
+              ),
+            ),
+
+            // CLEAR BUTTON (if date range is active)
+            if (_dateRange != null) ...[
+              const SizedBox(width: 8),
+              IconButton(
+                onPressed: () {
+                  setState(() {
+                    _dateRange = null;
+                    _selectedFilter = FilterType.month;
+                  });
+                  final accountId = _selectedAccount != null
+                      ? int.parse(_selectedAccount!)
+                      : null;
+                  context.read<ExpenseBloc>().add(FilterExpensesEvent(
+                      FilterType.month, null,
+                      accountId: accountId));
+                },
+                icon: Icon(Icons.clear,
+                    size: 18,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant),
+                tooltip: 'Clear date range',
+                padding: const EdgeInsets.all(8),
+                constraints:
+                    const BoxConstraints.tightFor(width: 32, height: 32),
+              ),
+            ],
+          ],
+        ),
+      ),
     );
+
+    return filterContent;
   }
 
   @override
@@ -397,129 +748,15 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
           : CustomAppBar(
               title: AppLocalizations.of(context)?.translate('expenses') ??
                   'Expenses',
-              summaryWidget: _buildSummaryWidget(),
+              summaryWidget:
+                  _buildSummaryContent(), // Only the summary part in the app bar
               actions: [
-                IconButton(
-                  onPressed: () {
-                    Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (context) => const ExpenseStatisticsScreen(),
-                      ),
-                    );
-                  },
-                  icon: const Icon(Icons.bar_chart),
-                  tooltip:
-                      AppLocalizations.of(context)?.translate('statistics') ??
-                          'Statistics',
-                ),
+                // Statistics button removed as requested
               ],
             ),
       body: Column(
         children: [
-          Container(
-            margin: const EdgeInsets.all(8),
-            child: Card(
-              child: Padding(
-                padding: const EdgeInsets.all(12),
-                child: Column(
-                  children: [
-                    DropdownButtonFormField<String>(
-                      value: _selectedAccount,
-                      decoration: InputDecoration(
-                        labelText: AppLocalizations.of(context)
-                                ?.translate('account') ??
-                            'Account',
-                        prefixIcon: const Icon(Icons.account_balance_wallet),
-                        contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 12, vertical: 8),
-                      ),
-                      isExpanded: true,
-                      items: [
-                        DropdownMenuItem(
-                            value: null,
-                            child: Text(AppLocalizations.of(context)
-                                    ?.translate('all_accounts') ??
-                                'All Accounts')),
-                        ..._accounts.map((account) => DropdownMenuItem(
-                              value: account['id'].toString(),
-                              child: Text(account['name']),
-                            )),
-                      ],
-                      onChanged: (value) {
-                        setState(() => _selectedAccount = value);
-                        if (value == null) {
-                          context.read<ExpenseBloc>().add(LoadExpenses());
-                        } else {
-                          context
-                              .read<ExpenseBloc>()
-                              .add(LoadExpensesByAccount(int.parse(value)));
-                        }
-                      },
-                    ),
-                    const SizedBox(height: 12),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: DropdownButtonFormField<FilterType>(
-                            value: _selectedFilter,
-                            decoration: InputDecoration(
-                              labelText: AppLocalizations.of(context)
-                                      ?.translate('filter_by_time') ??
-                                  'Time',
-                              prefixIcon: const Icon(Icons.access_time),
-                              contentPadding: const EdgeInsets.symmetric(
-                                  horizontal: 8, vertical: 8),
-                            ),
-                            items: FilterType.values.map((filter) {
-                              return DropdownMenuItem(
-                                value: filter,
-                                child: Text(_getFilterDisplayName(filter)),
-                              );
-                            }).toList(),
-                            onChanged: (FilterType? value) {
-                              if (value != null) {
-                                setState(() => _selectedFilter = value);
-                                if (value == FilterType.custom) {
-                                  _selectDateRange();
-                                } else {
-                                  setState(() => _dateRange = null);
-                                  final accountId = _selectedAccount != null
-                                      ? int.parse(_selectedAccount!)
-                                      : null;
-                                  context.read<ExpenseBloc>().add(
-                                      FilterExpensesEvent(value, null,
-                                          accountId: accountId));
-                                }
-                              }
-                            },
-                          ),
-                        ),
-                        if (_dateRange != null) ...[
-                          const SizedBox(width: 8),
-                          IconButton(
-                            onPressed: () {
-                              setState(() {
-                                _dateRange = null;
-                                _selectedFilter = FilterType.month;
-                              });
-                              final accountId = _selectedAccount != null
-                                  ? int.parse(_selectedAccount!)
-                                  : null;
-                              context.read<ExpenseBloc>().add(
-                                  FilterExpensesEvent(FilterType.month, null,
-                                      accountId: accountId));
-                            },
-                            icon: const Icon(Icons.clear),
-                            tooltip: 'Clear date range',
-                          ),
-                        ],
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
+          _buildFilterContent(), // Filter content stays at the top, not scrolling
           Expanded(
             child: BlocBuilder<ExpenseBloc, ExpenseState>(
               builder: (context, state) {
@@ -574,6 +811,8 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
                             }
                           },
                           child: Container(
+                            margin: const EdgeInsets.symmetric(
+                                horizontal: 8, vertical: 2),
                             decoration: isSelected
                                 ? BoxDecoration(
                                     color: Theme.of(context)

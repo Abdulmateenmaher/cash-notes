@@ -1,0 +1,1 @@
+enum FilterType { day, week, month, year, custom, all }

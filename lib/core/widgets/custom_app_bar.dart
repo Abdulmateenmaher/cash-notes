@@ -15,7 +15,15 @@ class CustomAppBar extends StatelessWidget implements PreferredSizeWidget {
   @override
   Widget build(BuildContext context) {
     return AppBar(
-      title: Text(title),
+      title: Container(
+        margin: const EdgeInsets.only( bottom: 30.0),
+        child: Text(
+          title,
+          style: const TextStyle(
+            fontSize: 22
+          ),
+        ),
+      ),
       actions: actions,
       flexibleSpace: Container(
         decoration: BoxDecoration(
@@ -28,8 +36,11 @@ class CustomAppBar extends StatelessWidget implements PreferredSizeWidget {
         ),
         child: summaryWidget != null
             ? SafeArea(
-                child: Padding(
-                  padding: const EdgeInsets.all(16.0),
+                child: Container(
+                  margin: EdgeInsets.only(
+                    top: 15,
+                  ),
+                  padding: const EdgeInsets.all(8.0),
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.end,
                     children: [summaryWidget!],
@@ -43,6 +54,6 @@ class CustomAppBar extends StatelessWidget implements PreferredSizeWidget {
 
   @override
   Size get preferredSize => summaryWidget != null
-      ? const Size.fromHeight(140)
+      ? const Size.fromHeight(110)
       : const Size.fromHeight(kToolbarHeight);
 }
