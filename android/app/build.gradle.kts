@@ -40,19 +40,35 @@ android {
         versionName = flutter.versionName
     }
 
-    signingConfigs {
-        create("release") {
-            keyAlias = keystoreProperties["keyAlias"] as String
-            keyPassword = keystoreProperties["keyPassword"] as String
-            storeFile = file(keystoreProperties["storeFile"] as String)
-            storePassword = keystoreProperties["storePassword"] as String
+    // Only configure signing if keystore properties file exists and has valid values
+    if (keystorePropertiesFile.exists()) {
+        val keyAlias = keystoreProperties["keyAlias"] as? String
+        val keyPassword = keystoreProperties["keyPassword"] as? String
+        val storeFilePath = keystoreProperties["storeFile"] as? String
+        val storePassword = keystoreProperties["storePassword"] as? String
+        
+        if (!keyAlias.isNullOrEmpty() && !keyPassword.isNullOrEmpty() &&
+            !storeFilePath.isNullOrEmpty() && !storePassword.isNullOrEmpty()) {
+            signingConfigs {
+                create("release") {
+                    this.keyAlias = keyAlias
+                    this.keyPassword = keyPassword
+                    this.storeFile = file(storeFilePath)
+                    this.storePassword = storePassword
+                }
+            }
         }
     }
 
     buildTypes {
         release {
             // TODO: Add your own signing config for the release build.
-            signingConfig = signingConfigs.getByName("release")
+            // Only use release signing config if it exists, otherwise use default
+            signingConfig = try {
+                signingConfigs.getByName("release")
+            } catch (e: Exception) {
+                signingConfigs.getByName("debug")
+            }
             // Enable code shrinking, obfuscation, and optimization
             isMinifyEnabled = true
             isShrinkResources = true

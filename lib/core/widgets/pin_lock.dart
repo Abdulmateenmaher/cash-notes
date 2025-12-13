@@ -26,7 +26,6 @@ class _PINLockScreenState extends State<PINLockScreen> {
   @override
   void initState() {
     super.initState();
-    // We'll set the initial message in build method to avoid localization issues
   }
 
   @override
@@ -180,25 +179,39 @@ class _PINLockScreenState extends State<PINLockScreen> {
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 32),
-            // PIN display
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: List.generate(6, (index) {
-                return Container(
-                  width: 20,
-                  height: 20,
-                  margin: const EdgeInsets.symmetric(horizontal: 8),
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: index < _enteredPIN.length 
-                        ? Theme.of(context).colorScheme.primary 
-                        : Theme.of(context).colorScheme.surface,
-                    border: Border.all(
-                      color: Theme.of(context).colorScheme.outline,
+            // PIN display - FIXED VERSION
+            Container(
+              padding: const EdgeInsets.symmetric(vertical: 20),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: List.generate(6, (index) {
+                  final isFilled = index < _enteredPIN.length;
+                  return Container(
+                    width: 28,
+                    height: 28,
+                    margin: const EdgeInsets.symmetric(horizontal: 12),
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: isFilled 
+                          ? Theme.of(context).colorScheme.primary
+                          : Colors.transparent,
+                      border: Border.all(
+                        color: isFilled 
+                            ? Theme.of(context).colorScheme.primary
+                            : Theme.of(context).colorScheme.outline,
+                        width: 3,
+                      ),
                     ),
-                  ),
-                );
-              }),
+                    child: isFilled 
+                        ? Icon(
+                            Icons.circle,
+                            size: 12,
+                            color: Theme.of(context).colorScheme.onPrimary,
+                          )
+                        : null,
+                  );
+                }),
+              ),
             ),
             const SizedBox(height: 48),
             // Number pad
@@ -274,6 +287,7 @@ class _NumberButton extends StatelessWidget {
         padding: const EdgeInsets.all(24),
         backgroundColor: Theme.of(context).colorScheme.surface,
         foregroundColor: Theme.of(context).colorScheme.onSurface,
+        elevation: 2,
       ),
       child: Text(
         number,

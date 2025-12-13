@@ -1,4 +1,6 @@
 import 'package:cash_notes/features/home/presentation/screens/home_screen.dart';
+import 'package:cash_notes/core/services/lock_manager.dart';
+import 'package:cash_notes/core/services/enterprise_security_service.dart';
 import 'package:flutter/material.dart';
 import 'dart:async';
 
@@ -13,24 +15,64 @@ class WelcomeScreen extends StatefulWidget {
 
 class _WelcomeScreenState extends State<WelcomeScreen> {
   bool _doubleBackExit = false;
+  bool _isCheckingSecurity = true;
   Timer? _timer;
+  final LockManager _lockManager = LockManager();
+  final EnterpriseSecurityService _securityService = EnterpriseSecurityService();
 
   @override
   void initState() {
     super.initState();
-    // Reduce the delay to 1 second for faster navigation
-    Future.delayed(const Duration(milliseconds: 1000), () {
-      if (mounted) {
-        Navigator.of(context).pushReplacement(
-          MaterialPageRoute(
-            builder: (_) => WillPopScope(
-              onWillPop: _onWillPop,
-              child: HomeScreen(setLocale: widget.setLocale),
-            ),
-          ),
-        );
-      }
+    _initializeApp();
+  }
+
+  Future<void> _initializeApp() async {
+    // Show splash screen for 1.5 seconds
+    await Future.delayed(const Duration(milliseconds: 1500));
+    
+    if (mounted) {
+      // Check if security is enabled and prompt for authentication
+      await _checkSecurityAndNavigate();
+    }
+  }
+
+  Future<void> _checkSecurityAndNavigate() async {
+    setState(() {
+      _isCheckingSecurity = true;
     });
+
+    try {
+      // Check if app should be locked
+      final hasAccess = await _lockManager.checkAndLockIfNeeded(context);
+      
+      if (hasAccess) {
+        // Security check passed, navigate to home
+        _navigateToHome();
+      } else {
+        // Security check failed or user is locked out
+        // Keep showing the welcome screen until authentication succeeds
+        setState(() {
+          _isCheckingSecurity = false;
+        });
+      }
+    } catch (e) {
+      print('Error during security check: $e');
+      // On error, still allow access but log the issue
+      _navigateToHome();
+    }
+  }
+
+  void _navigateToHome() {
+    if (mounted) {
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute(
+          builder: (_) => WillPopScope(
+            onWillPop: _onWillPop,
+            child: HomeScreen(setLocale: widget.setLocale),
+          ),
+        ),
+      );
+    }
   }
 
   Future<bool> _onWillPop() async {
@@ -141,9 +183,11 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                 AnimatedOpacity(
                   opacity: 1.0,
                   duration: const Duration(milliseconds: 1200),
-                  child: const Text(
-                    'Manage your finances with ease',
-                    style: TextStyle(
+                  child: Text(
+                    _isCheckingSecurity 
+                        ? 'Checking security settings...'
+                        : 'Manage your finances with ease',
+                    style: const TextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.w500,
                       color: Colors.white70,
@@ -161,27 +205,28 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                 const SizedBox(height: 40),
                 
                 // Loading indicator
-                AnimatedBuilder(
-                  animation: Tween<double>(begin: 0, end: 1).animate(
-                    CurvedAnimation(parent: const AlwaysStoppedAnimation(0), curve: Curves.easeInOut),
-                  ),
-                  builder: (context, child) {
-                    return Transform.rotate(
-                      angle: 2 * 3.14159 * (1.0),
-                      child: Container(
-                        width: 40,
-                        height: 40,
-                        padding: const EdgeInsets.all(2),
-                        child: CircularProgressIndicator(
-                          valueColor: AlwaysStoppedAnimation<Color>(
-                            Colors.white.withValues(alpha: 0.8),
+                if (_isCheckingSecurity)
+                  AnimatedBuilder(
+                    animation: Tween<double>(begin: 0, end: 1).animate(
+                      CurvedAnimation(parent: const AlwaysStoppedAnimation(0), curve: Curves.easeInOut),
+                    ),
+                    builder: (context, child) {
+                      return Transform.rotate(
+                        angle: 2 * 3.14159 * (1.0),
+                        child: Container(
+                          width: 40,
+                          height: 40,
+                          padding: const EdgeInsets.all(2),
+                          child: CircularProgressIndicator(
+                            valueColor: AlwaysStoppedAnimation<Color>(
+                              Colors.white.withValues(alpha: 0.8),
+                            ),
+                            strokeWidth: 3,
                           ),
-                          strokeWidth: 3,
                         ),
-                      ),
-                    );
-                  },
-                ),
+                      );
+                    },
+                  ),
               ],
             ),
           ),

@@ -231,7 +231,7 @@ class EnterpriseSecurityService {
     return null;
   }
 
-  /// Authenticate using biometrics
+  /// Authenticate using biometrics with improved error handling
   Future<bool> authenticateWithBiometrics(BuildContext context) async {
     try {
       if (!isLockEnabled() || getLockType() != 'biometric') {
@@ -241,26 +241,55 @@ class EnterpriseSecurityService {
       // Check if locked out
       if (await isLockedOut('biometric')) {
         if (context.mounted) {
+          final remainingTime = await getRemainingLockoutTime('biometric');
+          final minutes = remainingTime?.inMinutes ?? 0;
+          final seconds = (remainingTime?.inSeconds ?? 0) % 60;
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text(
-                AppLocalizations.of(context)?.translate('too_many_failed_attempts') ?? 
-                'Too many failed attempts. Please try again later.'
+                '${AppLocalizations.of(context)?.translate('locked_out_for') ?? 'Locked out for'} $minutes:${seconds.toString().padLeft(2, '0')}'
               ),
+              duration: Duration(seconds: remainingTime?.inSeconds ?? 30),
             ),
           );
         }
         return false;
       }
 
-      final isAvailable = await _auth.canCheckBiometrics;
-      if (!isAvailable) {
+      // Check if device supports biometrics
+      final isDeviceSupported = await _auth.isDeviceSupported();
+      if (!isDeviceSupported) {
         if (context.mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text(
-                AppLocalizations.of(context)?.translate('biometric_not_available') ?? 
-                'Biometric authentication is not available on this device'
+                AppLocalizations.of(context)?.translate('biometric_not_supported') ??
+                'Biometric authentication is not supported on this device'
+              ),
+              backgroundColor: Colors.red,
+            ),
+          );
+        }
+        return false;
+      }
+
+      // Check available biometrics
+      final availableBiometrics = await _auth.getAvailableBiometrics();
+      if (availableBiometrics.isEmpty) {
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                AppLocalizations.of(context)?.translate('no_biometric_enrolled') ??
+                'No biometric data is enrolled. Please set up fingerprint or face unlock in device settings.'
+              ),
+              backgroundColor: Colors.orange,
+              action: SnackBarAction(
+                label: 'Settings',
+                textColor: Colors.white,
+                onPressed: () {
+                  // This would typically open device settings, but requires platform-specific code
+                },
               ),
             ),
           );
@@ -268,12 +297,28 @@ class EnterpriseSecurityService {
         return false;
       }
 
+      // Check specifically for fingerprint
+      final hasFingerprint = availableBiometrics.contains(BiometricType.fingerprint);
+      final hasFace = availableBiometrics.contains(BiometricType.face);
+      final hasIris = availableBiometrics.contains(BiometricType.iris);
+
+      String biometricType = 'biometric';
+      if (hasFingerprint) {
+        biometricType = 'fingerprint';
+      } else if (hasFace) {
+        biometricType = 'face';
+      } else if (hasIris) {
+        biometricType = 'iris';
+      }
+
+      // Perform authentication
       final authenticated = await _auth.authenticate(
-        localizedReason: AppLocalizations.of(context)?.translate('authenticate_access_app') ?? 
+        localizedReason: AppLocalizations.of(context)?.translate('authenticate_access_app') ??
                          'Authenticate to access the app',
-        options: const AuthenticationOptions(
+        options: AuthenticationOptions(
           stickyAuth: true,
           biometricOnly: true,
+          useErrorDialogs: true,
         ),
       );
 
@@ -281,21 +326,83 @@ class EnterpriseSecurityService {
         clearFailedAttempts('biometric');
         return true;
       } else {
+        // Authentication was cancelled or failed
         await recordFailedAttempt('biometric');
+        
+        // Show user-friendly error message
+        if (context.mounted) {
+          final remainingAttempts = getMaxFailedAttempts() - (_failedAttempts['failed_attempts_biometric'] ?? 0);
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                remainingAttempts > 0
+                    ? 'Authentication failed. $remainingAttempts attempts remaining.'
+                    : 'Authentication failed. Too many attempts.'
+              ),
+              backgroundColor: remainingAttempts > 0 ? Colors.orange : Colors.red,
+            ),
+          );
+        }
         return false;
       }
     } on PlatformException catch (e) {
-      print('Biometric authentication error: $e');
+      print('Biometric authentication error: ${e.code} - ${e.message}');
+      
+      String errorMessage = 'Biometric authentication failed';
+      switch (e.code) {
+        case 'NotAvailable':
+          errorMessage = 'Biometric authentication is not available';
+          break;
+        case 'NotEnrolled':
+          errorMessage = 'No biometric data is enrolled. Please set up fingerprint or face unlock in device settings.';
+          break;
+        case 'LockedOut':
+          errorMessage = 'Biometric authentication is temporarily locked due to too many failed attempts.';
+          break;
+        case 'PermanentlyLockedOut':
+          errorMessage = 'Biometric authentication is permanently locked. Please use PIN or pattern instead.';
+          break;
+        case 'UserCancel':
+          errorMessage = 'Authentication was cancelled';
+          break;
+        case 'UserFallback':
+          errorMessage = 'Please use an alternative authentication method';
+          break;
+        default:
+          errorMessage = 'Biometric authentication error: ${e.message}';
+      }
+      
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(
-              AppLocalizations.of(context)?.translate('biometric_error') ?? 
-              'Biometric authentication failed'
-            ),
+            content: Text(errorMessage),
+            backgroundColor: Colors.red,
+            duration: const Duration(seconds: 4),
           ),
         );
       }
+      return false;
+    }
+  }
+
+  /// Check if fingerprint is available specifically
+  Future<bool> isFingerprintAvailable() async {
+    try {
+      final availableBiometrics = await _auth.getAvailableBiometrics();
+      return availableBiometrics.contains(BiometricType.fingerprint);
+    } catch (e) {
+      print('Error checking fingerprint availability: $e');
+      return false;
+    }
+  }
+
+  /// Check if face recognition is available specifically
+  Future<bool> isFaceAvailable() async {
+    try {
+      final availableBiometrics = await _auth.getAvailableBiometrics();
+      return availableBiometrics.contains(BiometricType.face);
+    } catch (e) {
+      print('Error checking face availability: $e');
       return false;
     }
   }
