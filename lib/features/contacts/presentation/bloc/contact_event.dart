@@ -6,7 +6,7 @@ abstract class ContactEvent extends Equatable {
   const ContactEvent();
 
   @override
-  List<Object> get props => [];
+  List<Object?> get props => [];
 }
 
 class LoadContactsEvent extends ContactEvent {}
@@ -17,7 +17,7 @@ class AddContactEvent extends ContactEvent {
   const AddContactEvent(this.contact);
 
   @override
-  List<Object> get props => [contact];
+  List<Object?> get props => [contact];
 }
 
 class UpdateContactEvent extends ContactEvent {
@@ -26,7 +26,7 @@ class UpdateContactEvent extends ContactEvent {
   const UpdateContactEvent(this.contact);
 
   @override
-  List<Object> get props => [contact];
+  List<Object?> get props => [contact];
 }
 
 class DeleteContactEvent extends ContactEvent {
@@ -35,7 +35,7 @@ class DeleteContactEvent extends ContactEvent {
   const DeleteContactEvent(this.contactId);
 
   @override
-  List<Object> get props => [contactId];
+  List<Object?> get props => [contactId];
 }
 
 class RestoreContactEvent extends ContactEvent {
@@ -44,29 +44,31 @@ class RestoreContactEvent extends ContactEvent {
   const RestoreContactEvent(this.contactId);
 
   @override
-  List<Object> get props => [contactId];
+  List<Object?> get props => [contactId];
 }
 
 class CreditContactEvent extends ContactEvent {
   final int contactId;
   final double amount;
   final String? description;
+  final String? imagePath;
 
-  const CreditContactEvent(this.contactId, this.amount, this.description);
+  const CreditContactEvent(this.contactId, this.amount, this.description, {this.imagePath});
 
   @override
-  List<Object> get props => [contactId, amount, description ?? ''];
+  List<Object?> get props => [contactId, amount, description ?? '', imagePath ?? ''];
 }
 
 class DebitContactEvent extends ContactEvent {
   final int contactId;
   final double amount;
   final String? description;
+  final String? imagePath;
 
-  const DebitContactEvent(this.contactId, this.amount, this.description);
+  const DebitContactEvent(this.contactId, this.amount, this.description, {this.imagePath});
 
   @override
-  List<Object> get props => [contactId, amount, description ?? ''];
+  List<Object?> get props => [contactId, amount, description ?? '', imagePath ?? ''];
 }
 
 class RefreshContactsEvent extends ContactEvent {}
@@ -77,7 +79,7 @@ class LoadContactTransactionsEvent extends ContactEvent {
   const LoadContactTransactionsEvent(this.contactId);
 
   @override
-  List<Object> get props => [contactId];
+  List<Object?> get props => [contactId];
 }
 
 class AddContactTransactionEvent extends ContactEvent {
@@ -90,7 +92,7 @@ class AddContactTransactionEvent extends ContactEvent {
   const AddContactTransactionEvent(this.contactId, this.type, this.amount, this.description, {this.imagePath});
 
   @override
-  List<Object> get props => [contactId, type, amount, description ?? '', imagePath ?? ''];
+  List<Object?> get props => [contactId, type, amount, description ?? '', imagePath ?? ''];
 }
 
 class UpdateContactImageEvent extends ContactEvent {
@@ -100,7 +102,7 @@ class UpdateContactImageEvent extends ContactEvent {
   const UpdateContactImageEvent(this.contactId, this.imagePath);
 
   @override
-  List<Object> get props => [contactId, imagePath ?? ''];
+  List<Object?> get props => [contactId, imagePath ?? ''];
 }
 
 class UpdateContactTransactionImageEvent extends ContactEvent {
@@ -110,7 +112,7 @@ class UpdateContactTransactionImageEvent extends ContactEvent {
   const UpdateContactTransactionImageEvent(this.transactionId, this.imagePath);
 
   @override
-  List<Object> get props => [transactionId, imagePath ?? ''];
+  List<Object?> get props => [transactionId, imagePath ?? ''];
 }
 
 class UpdateContactTransactionEvent extends ContactEvent {
@@ -119,7 +121,7 @@ class UpdateContactTransactionEvent extends ContactEvent {
   const UpdateContactTransactionEvent(this.transaction);
 
   @override
-  List<Object> get props => [transaction];
+  List<Object?> get props => [transaction];
 }
 
 class DeleteContactTransactionEvent extends ContactEvent {
@@ -128,5 +130,5 @@ class DeleteContactTransactionEvent extends ContactEvent {
   const DeleteContactTransactionEvent(this.transactionId);
 
   @override
-  List<Object> get props => [transactionId];
+  List<Object?> get props => [transactionId];
 }

@@ -14,5 +14,5 @@ class ContactTransactionParams extends Equatable {
   });
 
   @override
-  List<Object> get props => [id, amount, description ?? '', imagePath ?? ''];
+  List<Object?> get props => [id, amount, description ?? '', imagePath ?? ''];
 }

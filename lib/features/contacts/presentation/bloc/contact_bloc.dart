@@ -127,6 +127,7 @@ class ContactBloc extends Bloc<ContactEvent, ContactState> {
       id: event.contactId,
       amount: event.amount,
       description: event.description,
+      imagePath: event.imagePath,
     ));
     emit(failureOrSuccess.fold(
       (failure) => ContactError(failure.message ?? 'Failed to credit contact'),
@@ -143,6 +144,7 @@ class ContactBloc extends Bloc<ContactEvent, ContactState> {
       id: event.contactId,
       amount: event.amount,
       description: event.description,
+      imagePath: event.imagePath,
     ));
     emit(failureOrSuccess.fold(
       (failure) => ContactError(failure.message ?? 'Failed to debit contact'),

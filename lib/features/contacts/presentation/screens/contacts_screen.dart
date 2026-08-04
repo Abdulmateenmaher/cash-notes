@@ -162,8 +162,14 @@ class _ContactsScreenState extends State<ContactsScreen> {
         actions: actions,
       ),
       body: BlocBuilder<ContactBloc, ContactState>(
+        buildWhen: (previous, current) {
+          if (current is ContactLoading) {
+            return previous is ContactInitial;
+          }
+          return current is ContactLoaded || current is ContactError;
+        },
         builder: (context, state) {
-          if (state is ContactLoading) {
+          if (state is ContactLoading || state is ContactInitial) {
             return const Center(child: CircularProgressIndicator());
           } else if (state is ContactLoaded) {
             if (state.contacts.isEmpty) {
@@ -275,7 +281,7 @@ class _ContactsScreenState extends State<ContactsScreen> {
             );
           }
 
-          return const Center(child: Text('Something went wrong.'));
+          return const Center(child: CircularProgressIndicator());
         },
       ),
       floatingActionButton: _isSelectionMode

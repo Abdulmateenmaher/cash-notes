@@ -6,7 +6,7 @@ abstract class ContactState extends Equatable {
   const ContactState();
 
   @override
-  List<Object> get props => [];
+  List<Object?> get props => [];
 }
 
 class ContactInitial extends ContactState {}
@@ -19,7 +19,7 @@ class ContactLoaded extends ContactState {
   const ContactLoaded(this.contacts);
 
   @override
-  List<Object> get props => [contacts];
+  List<Object?> get props => [contacts];
 }
 
 class ContactError extends ContactState {
@@ -28,7 +28,7 @@ class ContactError extends ContactState {
   const ContactError(this.message);
 
   @override
-  List<Object> get props => [message];
+  List<Object?> get props => [message];
 }
 
 class ContactActionSuccess extends ContactState {
@@ -37,7 +37,7 @@ class ContactActionSuccess extends ContactState {
   const ContactActionSuccess(this.message);
 
   @override
-  List<Object> get props => [message];
+  List<Object?> get props => [message];
 }
 
 class ContactTransactionsLoaded extends ContactState {
@@ -46,7 +46,7 @@ class ContactTransactionsLoaded extends ContactState {
   const ContactTransactionsLoaded(this.transactions);
 
   @override
-  List<Object> get props => [transactions];
+  List<Object?> get props => [transactions];
 }
 
 class ContactImageUpdating extends ContactState {}

@@ -57,10 +57,7 @@ class IncomeBloc extends Bloc<IncomeEvent, IncomeState> {
     if (failureOrSuccess.isRight()) {
       add(LoadIncomesEvent(accountId: _lastAccountId)); // Reload incomes after adding with same filter
     } else {
-      emit(failureOrSuccess.fold(
-        (failure) => const IncomeError('Failed to add income'),
-        (_) => IncomeInitial(), // Should not happen if it's a left
-      ));
+      emit(const IncomeError('Failed to add income'));
     }
   }
 
@@ -71,10 +68,7 @@ class IncomeBloc extends Bloc<IncomeEvent, IncomeState> {
     if (failureOrSuccess.isRight()) {
       add(LoadIncomesEvent(accountId: _lastAccountId)); // Reload incomes after updating with same filter
     } else {
-      emit(failureOrSuccess.fold(
-        (failure) => const IncomeError('Failed to update income'),
-        (_) => IncomeInitial(),
-      ));
+      emit(const IncomeError('Failed to update income'));
     }
   }
 
@@ -84,10 +78,7 @@ class IncomeBloc extends Bloc<IncomeEvent, IncomeState> {
     if (failureOrSuccess.isRight()) {
       add(LoadIncomesEvent(accountId: _lastAccountId)); // Reload incomes after deleting with same filter
     } else {
-      emit(failureOrSuccess.fold(
-        (failure) => const IncomeError('Failed to delete income'),
-        (_) => IncomeInitial(),
-      ));
+      emit(const IncomeError('Failed to delete income'));
     }
   }
 
@@ -97,10 +88,7 @@ class IncomeBloc extends Bloc<IncomeEvent, IncomeState> {
     if (failureOrSuccess.isRight()) {
       add(LoadIncomesEvent(accountId: _lastAccountId)); // Reload incomes after deleting with same filter
     } else {
-      emit(failureOrSuccess.fold(
-        (failure) => const IncomeError('Failed to delete multiple incomes'),
-        (_) => IncomeInitial(),
-      ));
+      emit(const IncomeError('Failed to delete multiple incomes'));
     }
   }
 

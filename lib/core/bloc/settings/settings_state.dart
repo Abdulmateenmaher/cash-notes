@@ -7,7 +7,7 @@ abstract class SettingsState extends Equatable {
   const SettingsState();
 
   @override
-  List<Object> get props => [];
+  List<Object?> get props => [];
 }
 
 class SettingsInitial extends SettingsState {}
@@ -28,7 +28,7 @@ class SettingsLoaded extends SettingsState {
   });
 
   @override
-  List<Object> get props =>
+  List<Object?> get props =>
       [calendarType, currency, language, autoBackupEnabled]; // Updated props
 
   SettingsLoaded copyWith({
@@ -53,5 +53,5 @@ class SettingsError extends SettingsState {
   const SettingsError(this.message);
 
   @override
-  List<Object> get props => [message];
+  List<Object?> get props => [message];
 }

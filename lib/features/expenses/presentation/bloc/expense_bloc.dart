@@ -20,7 +20,6 @@ class ExpenseBloc extends Bloc<ExpenseEvent, ExpenseState> {
   final GetExpenses getExpenses;
   final UpdateExpense updateExpense;
   final RestoreExpense restoreExpense;
-  final DatabaseManager databaseManager;
 
   ExpenseBloc({
     required this.addExpense,
@@ -28,8 +27,7 @@ class ExpenseBloc extends Bloc<ExpenseEvent, ExpenseState> {
     required this.getExpenses,
     required this.updateExpense,
     required this.restoreExpense,
-  }) : databaseManager = DatabaseManager(),
-       super(ExpenseInitial()) {
+  }) : super(ExpenseInitial()) {
     on<LoadExpenses>(_onLoadExpenses);
     on<LoadExpensesByAccount>(_onLoadExpensesByAccount);
     on<LoadExpensesByDateRange>(_onLoadExpensesByDateRange);

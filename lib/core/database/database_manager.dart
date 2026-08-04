@@ -27,7 +27,6 @@ class DatabaseManager {
       print('Database initialization error during initialize: $e');
       await close();
       await deleteDatabase();
-      baseDatabaseHelper = BaseDatabaseHelper.instance;
       await baseDatabaseHelper.database;
     }
 

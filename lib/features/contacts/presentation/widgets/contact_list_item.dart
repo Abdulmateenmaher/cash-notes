@@ -79,11 +79,12 @@ class ContactListItem extends StatelessWidget {
       case 'customer':
         return localization?.translate('contact_type_customer') ?? 'Customer';
       default:
-        return type.capitalize;
+        return _capitalize(type);
     }
   }
-}
 
-extension StringCasingExtension on String {
-  String get capitalize => '${this[0].toUpperCase()}${substring(1)}';
+  static String _capitalize(String s) {
+    if (s.isEmpty) return s;
+    return '${s[0].toUpperCase()}${s.substring(1)}';
+  }
 }

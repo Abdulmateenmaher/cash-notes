@@ -7,7 +7,7 @@ abstract class SettingsEvent extends Equatable {
   const SettingsEvent();
 
   @override
-  List<Object> get props => [];
+  List<Object?> get props => [];
 }
 
 class LoadSettings extends SettingsEvent {}
@@ -18,7 +18,7 @@ class UpdateCalendarType extends SettingsEvent {
   const UpdateCalendarType(this.calendarType);
 
   @override
-  List<Object> get props => [calendarType];
+  List<Object?> get props => [calendarType];
 }
 
 class UpdateCurrency extends SettingsEvent {
@@ -27,7 +27,7 @@ class UpdateCurrency extends SettingsEvent {
   const UpdateCurrency(this.currency);
 
   @override
-  List<Object> get props => [currency];
+  List<Object?> get props => [currency];
 }
 
 class UpdateLanguage extends SettingsEvent {
@@ -36,7 +36,7 @@ class UpdateLanguage extends SettingsEvent {
   const UpdateLanguage(this.language);
 
   @override
-  List<Object> get props => [language];
+  List<Object?> get props => [language];
 }
 
 // Added this new event for the backup switch
@@ -46,5 +46,5 @@ class UpdateAutoBackup extends SettingsEvent {
   const UpdateAutoBackup(this.isEnabled);
 
   @override
-  List<Object> get props => [isEnabled];
+  List<Object?> get props => [isEnabled];
 }

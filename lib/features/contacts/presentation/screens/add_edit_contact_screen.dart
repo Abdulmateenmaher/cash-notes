@@ -26,12 +26,7 @@ class _AddEditContactScreenState extends State<AddEditContactScreen> {
   late String _type;
   String? _imagePath;
 
-  final _typeOptions = [
-  {'value': 'person', 'key': 'contact_type_person'},
-  {'value': 'business', 'key': 'contact_type_business'},
-  {'value': 'vendor', 'key': 'contact_type_vendor'},
-  {'value': 'customer', 'key': 'contact_type_customer'},
-];
+  final _typeOptions = ['person', 'business', 'vendor', 'customer'];
 
   @override
   void initState() {
@@ -239,34 +234,34 @@ class _AddEditContactScreenState extends State<AddEditContactScreen> {
                       color: colorScheme.onSurfaceVariant,
                     ),
               ),
-              const SizedBox(height: 24),
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton(
-                  onPressed: _submit,
-                  style: ElevatedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(vertical: 16),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
-                  child: Text(
-                    widget.contact == null
-                        ? AppLocalizations.of(context)
-                                  ?.translate('add_contact') ??
-                            'Add Contact'
-                        : AppLocalizations.of(context)?.translate('update') ?? 'Update',
-                    style:
-                        const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
-                  ),
-                ),
-              ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
+               const SizedBox(height: 24),
+               SizedBox(
+                 width: double.infinity,
+                 child: ElevatedButton(
+                   onPressed: _submit,
+                   style: ElevatedButton.styleFrom(
+                     padding: const EdgeInsets.symmetric(vertical: 16),
+                     shape: RoundedRectangleBorder(
+                       borderRadius: BorderRadius.circular(12),
+                     ),
+                   ),
+                   child: Text(
+                     widget.contact == null
+                         ? AppLocalizations.of(context)
+                                 ?.translate('add_contact') ??
+                             'Add Contact'
+                         : AppLocalizations.of(context)?.translate('update') ??
+                             'Update',
+                     style:
+                         const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                   ),
+                 ),
+               ),
+             ],
+           ),
+         ),
+       ),
+     );
   }
 }
 

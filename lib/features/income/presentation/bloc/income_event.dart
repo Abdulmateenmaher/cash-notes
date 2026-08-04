@@ -45,7 +45,7 @@ class DeleteIncomeEvent extends IncomeEvent {
   const DeleteIncomeEvent(this.incomeId);
 
   @override
-  List<Object> get props => [incomeId];
+  List<Object?> get props => [incomeId];
 }
 
 class DeleteMultipleIncomesEvent extends IncomeEvent {

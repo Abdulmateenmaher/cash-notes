@@ -6,7 +6,7 @@ abstract class CategoryEvent extends Equatable {
   const CategoryEvent();
 
   @override
-  List<Object> get props => [];
+  List<Object?> get props => [];
 }
 
 class LoadCategoriesEvent extends CategoryEvent {}
@@ -17,7 +17,7 @@ class AddCategoryEvent extends CategoryEvent {
   const AddCategoryEvent(this.category);
 
   @override
-  List<Object> get props => [category];
+  List<Object?> get props => [category];
 }
 
 class UpdateCategoryEvent extends CategoryEvent {
@@ -26,7 +26,7 @@ class UpdateCategoryEvent extends CategoryEvent {
   const UpdateCategoryEvent(this.category);
 
   @override
-  List<Object> get props => [category];
+  List<Object?> get props => [category];
 }
 
 class DeleteCategoryEvent extends CategoryEvent {
@@ -35,7 +35,7 @@ class DeleteCategoryEvent extends CategoryEvent {
   const DeleteCategoryEvent(this.categoryId);
 
   @override
-  List<Object> get props => [categoryId];
+  List<Object?> get props => [categoryId];
 }
 
 class RefreshCategoryEvent extends CategoryEvent{}

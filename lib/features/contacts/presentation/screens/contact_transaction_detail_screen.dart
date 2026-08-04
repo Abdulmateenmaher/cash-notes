@@ -1,6 +1,9 @@
 import 'dart:io';
+import 'package:cash_notes/core/constants/calendars.dart';
 import 'package:cash_notes/core/localization/app_localizations.dart';
 import 'package:cash_notes/core/services/image_picker_service.dart';
+import 'package:cash_notes/core/services/settings_service.dart';
+import 'package:cash_notes/core/utils/date_converter.dart';
 import 'package:cash_notes/core/utils/file_operation_helper.dart';
 import 'package:cash_notes/features/contacts/domain/entities/contact_entity.dart';
 import 'package:cash_notes/features/contacts/domain/entities/contact_transaction_entity.dart';
@@ -29,12 +32,24 @@ class ContactTransactionDetailScreen extends StatefulWidget {
 class _ContactTransactionDetailScreenState extends State<ContactTransactionDetailScreen> {
   late ContactTransactionEntity _transaction;
   String? _imagePath;
+  String? _editImagePath;
+  CalendarType _calendarType = CalendarType.shamsi;
 
   @override
   void initState() {
     super.initState();
     _transaction = widget.transaction;
     _imagePath = widget.transaction.imagePath;
+    _loadCalendarType();
+  }
+
+  Future<void> _loadCalendarType() async {
+    final calendarType = await SettingsService.getCalendar();
+    if (mounted) {
+      setState(() {
+        _calendarType = calendarType;
+      });
+    }
   }
 
   @override
@@ -175,7 +190,7 @@ class _ContactTransactionDetailScreenState extends State<ContactTransactionDetai
                       const SizedBox(height: 12),
                       Text(
                         '${localization?.translate('transaction_date') ?? 'Date'}: '
-                        '${_transaction.date.day}/${_transaction.date.month}/${_transaction.date.year}',
+                        '${DateConverter.formatDate(_transaction.date, _calendarType)}',
                         style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                               color: colorScheme.onSurfaceVariant,
                             ),
@@ -190,7 +205,7 @@ class _ContactTransactionDetailScreenState extends State<ContactTransactionDetai
                 child: OutlinedButton.icon(
                   onPressed: _imagePath != null && _imagePath!.isNotEmpty
                       ? _showImageOptions
-                      : _attachImage,
+                      : () => _attachImage(ImageSource.gallery),
                   icon: const Icon(Icons.photo_camera),
                   label: Text(
                     _imagePath != null && _imagePath!.isNotEmpty
@@ -249,9 +264,9 @@ class _ContactTransactionDetailScreenState extends State<ContactTransactionDetai
     }
   }
 
-  void _attachImage() async {
+  void _attachImage(ImageSource source) async {
     final service = ImagePickerService();
-    final path = await service.pickAndSaveImage(ImageSource.gallery, subdirectory: 'transaction_images');
+    final path = await service.pickAndSaveImage(source, subdirectory: 'transaction_images');
     if (path != null) {
       context.read<ContactBloc>().add(
         UpdateContactTransactionImageEvent(_transaction.id!, path),
@@ -285,15 +300,17 @@ class _ContactTransactionDetailScreenState extends State<ContactTransactionDetai
             ListTile(
               leading: const Icon(Icons.photo_library),
               title: Text(localization?.translate('choose_from_gallery') ?? 'Choose from Gallery'),
-              onTap: () async {
+              onTap: () {
                 Navigator.pop(context);
-                final service = ImagePickerService();
-                final path = await service.pickAndSaveImage(ImageSource.gallery, subdirectory: 'transaction_images');
-                if (path != null) {
-                  context.read<ContactBloc>().add(
-                    UpdateContactTransactionImageEvent(_transaction.id!, path),
-                  );
-                }
+                _attachImage(ImageSource.gallery);
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.camera_alt),
+              title: Text(localization?.translate('take_photo') ?? 'Take Photo'),
+              onTap: () {
+                Navigator.pop(context);
+                _attachImage(ImageSource.camera);
               },
             ),
             ListTile(
@@ -312,12 +329,49 @@ class _ContactTransactionDetailScreenState extends State<ContactTransactionDetai
     );
   }
 
+  void _showEditImageOptions(Function setDialogState) {
+    final localization = AppLocalizations.of(context);
+    showModalBottomSheet(
+      context: context,
+      builder: (context) => SafeArea(
+        child: Wrap(
+          children: [
+            ListTile(
+              leading: const Icon(Icons.photo_library),
+              title: Text(localization?.translate('choose_from_gallery') ?? 'Choose from Gallery'),
+              onTap: () async {
+                Navigator.pop(context);
+                final service = ImagePickerService();
+                final path = await service.pickAndSaveImage(ImageSource.gallery, subdirectory: 'transaction_images');
+                if (path != null) {
+                  setDialogState(() => _editImagePath = path);
+                }
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.camera_alt),
+              title: Text(localization?.translate('take_photo') ?? 'Take Photo'),
+              onTap: () async {
+                Navigator.pop(context);
+                final service = ImagePickerService();
+                final path = await service.pickAndSaveImage(ImageSource.camera, subdirectory: 'transaction_images');
+                if (path != null) {
+                  setDialogState(() => _editImagePath = path);
+                }
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   void _editTransaction() {
     final localization = AppLocalizations.of(context);
     final amountController = TextEditingController(text: _transaction.amount.toString());
     final descriptionController = TextEditingController(text: _transaction.description ?? '');
     String selectedType = _transaction.type;
-    String? editImagePath = _imagePath;
+    _editImagePath = _imagePath;
 
     showDialog(
       context: context,
@@ -365,39 +419,33 @@ class _ContactTransactionDetailScreenState extends State<ContactTransactionDetai
                   ),
                 ),
                 const SizedBox(height: 16),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    GestureDetector(
-                      onTap: () async {
-                        final service = ImagePickerService();
-                        final path = await service.pickAndSaveImage(ImageSource.gallery, subdirectory: 'transaction_images');
-                        if (path != null) {
-                          setDialogState(() => editImagePath = path);
-                        }
-                      },
-                      child: Stack(
-                        children: [
-                          CircleAvatar(
-                            radius: 35,
-                            backgroundColor: Theme.of(context).colorScheme.primaryContainer,
-                            backgroundImage: editImagePath != null ? FileImage(File(editImagePath!)) : null,
-                            child: editImagePath == null ? const Icon(Icons.image, size: 24) : null,
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        GestureDetector(
+                          onTap: () => _showEditImageOptions(setDialogState),
+                          child: Stack(
+                            children: [
+                              CircleAvatar(
+                                radius: 35,
+                                backgroundColor: Theme.of(context).colorScheme.primaryContainer,
+                                backgroundImage: _editImagePath != null ? FileImage(File(_editImagePath!)) : null,
+                                child: _editImagePath == null ? const Icon(Icons.image, size: 24) : null,
+                              ),
+                              Positioned(
+                                bottom: 0,
+                                right: 0,
+                                child: Icon(
+                                  _editImagePath != null ? Icons.edit : Icons.add_a_photo,
+                                  size: 14,
+                                  color: Theme.of(context).colorScheme.primary,
+                                ),
+                              ),
+                            ],
                           ),
-                          Positioned(
-                            bottom: 0,
-                            right: 0,
-                            child: Icon(
-                              editImagePath != null ? Icons.edit : Icons.add_a_photo,
-                              size: 14,
-                              color: Theme.of(context).colorScheme.primary,
-                            ),
-                          ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
-                  ],
-                ),
               ],
             ),
           ),
@@ -418,7 +466,7 @@ class _ContactTransactionDetailScreenState extends State<ContactTransactionDetai
                         description: descriptionController.text.isNotEmpty
                             ? descriptionController.text
                             : null,
-                        imagePath: editImagePath,
+                        imagePath: _editImagePath,
                       ),
                     ),
                   );

@@ -6,7 +6,7 @@ abstract class IncomeState extends Equatable {
   const IncomeState();
 
   @override
-  List<Object> get props => [];
+  List<Object?> get props => [];
 }
 
 class IncomeInitial extends IncomeState {}
@@ -19,7 +19,7 @@ class IncomeLoaded extends IncomeState {
   const IncomeLoaded(this.incomes);
 
   @override
-  List<Object> get props => [incomes];
+  List<Object?> get props => [incomes];
 }
 
 class IncomeError extends IncomeState {
@@ -28,5 +28,5 @@ class IncomeError extends IncomeState {
   const IncomeError(this.message);
 
   @override
-  List<Object> get props => [message];
+  List<Object?> get props => [message];
 }

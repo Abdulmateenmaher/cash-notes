@@ -1,9 +1,11 @@
 import 'dart:io';
+import 'package:cash_notes/core/constants/calendars.dart';
 import 'package:cash_notes/core/database/database_manager.dart';
 import 'package:cash_notes/core/localization/app_localizations.dart';
 import 'package:cash_notes/core/services/contact_export_service.dart';
 import 'package:cash_notes/core/services/image_picker_service.dart';
 import 'package:cash_notes/core/services/settings_service.dart';
+import 'package:cash_notes/core/utils/date_converter.dart';
 import 'package:cash_notes/core/utils/file_operation_helper.dart';
 import 'package:cash_notes/features/contacts/domain/entities/contact_entity.dart';
 import 'package:cash_notes/features/contacts/domain/entities/contact_transaction_entity.dart';
@@ -12,10 +14,13 @@ import 'package:cash_notes/features/contacts/presentation/bloc/contact_event.dar
 import 'package:cash_notes/features/contacts/presentation/bloc/contact_state.dart';
 import 'package:cash_notes/features/contacts/presentation/screens/add_edit_contact_screen.dart';
 import 'package:cash_notes/features/contacts/presentation/screens/contact_transaction_detail_screen.dart';
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
 
 class ContactDetailScreen extends StatefulWidget {
   final ContactEntity contact;
@@ -31,12 +36,24 @@ class _ContactDetailScreenState extends State<ContactDetailScreen> {
   final GlobalKey<ScaffoldMessengerState> _scaffoldKey = GlobalKey<ScaffoldMessengerState>();
   final ImagePickerService _imageService = ImagePickerService();
   String? _contactImagePath;
+  CalendarType _calendarType = CalendarType.shamsi;
+  static const _platformChannel = MethodChannel('com.cashnotes.app/file_operations');
 
   @override
   void initState() {
     super.initState();
     _contactImagePath = widget.contact.imagePath;
     _loadTransactions();
+    _loadCalendarType();
+  }
+
+  Future<void> _loadCalendarType() async {
+    final calendarType = await SettingsService.getCalendar();
+    if (mounted) {
+      setState(() {
+        _calendarType = calendarType;
+      });
+    }
   }
 
   void _loadTransactions() {
@@ -306,24 +323,6 @@ class _ContactDetailScreenState extends State<ContactDetailScreen> {
                       ),
                     ),
                     const SizedBox(height: 24),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          localization?.translate('transaction_history') ?? 'Transaction History',
-                          style: Theme.of(context)
-                              .textTheme
-                              .titleMedium
-                              ?.copyWith(fontWeight: FontWeight.w600),
-                        ),
-                        TextButton.icon(
-                          onPressed: _showAddTransactionDialog,
-                          icon: const Icon(Icons.add),
-                          label: Text(localization?.translate('add_transaction') ?? 'Add Transaction'),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
                     if (_transactions.isEmpty)
                       Center(
                         child: Padding(
@@ -480,179 +479,30 @@ class _ContactDetailScreenState extends State<ContactDetailScreen> {
       case 'customer':
         return localization?.translate('contact_type_customer') ?? 'Customer';
       default:
-        return type.capitalize;
+        return _capitalize(type);
     }
+  }
+
+  static String _capitalize(String s) {
+    if (s.isEmpty) return s;
+    return '${s[0].toUpperCase()}${s.substring(1)}';
   }
 
   void _showCreditDialog() {
     final amountController = TextEditingController();
     final descriptionController = TextEditingController();
-    final localization = AppLocalizations.of(context);
-
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(localization?.translate('credit_contact') ?? 'Credit Contact'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: amountController,
-              keyboardType: TextInputType.numberWithOptions(decimal: true),
-              decoration: InputDecoration(
-                labelText: localization?.translate('amount') ?? 'Amount',
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-              ),
-            ),
-            const SizedBox(height: 16),
-            TextField(
-              controller: descriptionController,
-              decoration: InputDecoration(
-                labelText: localization?.translate('description') ?? 'Description',
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text(localization?.translate('cancel') ?? 'Cancel'),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              final amount = double.tryParse(amountController.text);
-              if (amount != null && amount > 0) {
-                context.read<ContactBloc>().add(CreditContactEvent(
-                      widget.contact.id!,
-                      amount,
-                      descriptionController.text.isNotEmpty
-                          ? descriptionController.text
-                          : null,
-                    ));
-                Navigator.pop(context);
-              }
-            },
-            child: Text(localization?.translate('credit') ?? 'Credit'),
-          ),
-        ],
-      ),
-    );
-  }
-
-  void _showDebitDialog() {
-    final amountController = TextEditingController();
-    final descriptionController = TextEditingController();
-    final localization = AppLocalizations.of(context);
-
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(localization?.translate('debit_contact') ?? 'Debit Contact'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: amountController,
-              keyboardType: TextInputType.numberWithOptions(decimal: true),
-              decoration: InputDecoration(
-                labelText: localization?.translate('amount') ?? 'Amount',
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-              ),
-            ),
-            const SizedBox(height: 16),
-            TextField(
-              controller: descriptionController,
-              decoration: InputDecoration(
-                labelText: localization?.translate('description') ?? 'Description',
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text(localization?.translate('cancel') ?? 'Cancel'),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              final amount = double.tryParse(amountController.text);
-              if (amount != null && amount > 0) {
-                context.read<ContactBloc>().add(DebitContactEvent(
-                      widget.contact.id!,
-                      amount,
-                      descriptionController.text.isNotEmpty
-                          ? descriptionController.text
-                          : null,
-                    ));
-                Navigator.pop(context);
-              }
-            },
-            child: Text(localization?.translate('debit') ?? 'Debit'),
-          ),
-        ],
-      ),
-    );
-  }
-
-  void _showAddTransactionDialog() {
-    final amountController = TextEditingController();
-    final descriptionController = TextEditingController();
-    String selectedType = 'credit';
     String? transactionImagePath;
     final localization = AppLocalizations.of(context);
-
-    String? _pickTransactionImage() {
-      final service = ImagePickerService();
-      return service.pickAndSaveImage(ImageSource.gallery, subdirectory: 'transaction_images');
-    }
 
     showDialog(
       context: context,
       builder: (context) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
-          title: Text(localization?.translate('add_transaction') ?? 'Add Transaction'),
+          title: Text(localization?.translate('credit_contact') ?? 'Credit Contact'),
           content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: ChoiceChip(
-                        label: Text(localization?.translate('credit') ?? 'Credit'),
-                        selected: selectedType == 'credit',
-                        onSelected: (selected) {
-                          setDialogState(() {
-                            selectedType = 'credit';
-                          });
-                        },
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: ChoiceChip(
-                        label: Text(localization?.translate('debit') ?? 'Debit'),
-                        selected: selectedType == 'debit',
-                        onSelected: (selected) {
-                          setDialogState(() {
-                            selectedType = 'debit';
-                          });
-                        },
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 16),
                 TextField(
                   controller: amountController,
                   keyboardType: TextInputType.numberWithOptions(decimal: true),
@@ -678,14 +528,9 @@ class _ContactDetailScreenState extends State<ContactDetailScreen> {
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     GestureDetector(
-                      onTap: () async {
-                        final path = await _pickTransactionImage();
-                        if (path != null) {
-                          setDialogState(() {
-                            transactionImagePath = path;
-                          });
-                        }
-                      },
+                      onTap: () => _showTransactionImagePicker(setDialogState, (path) {
+                        transactionImagePath = path;
+                      }),
                       child: Stack(
                         children: [
                           CircleAvatar(
@@ -735,9 +580,8 @@ class _ContactDetailScreenState extends State<ContactDetailScreen> {
                 final amount = double.tryParse(amountController.text);
                 if (amount != null && amount > 0) {
                   context.read<ContactBloc>().add(
-                        AddContactTransactionEvent(
+                        CreditContactEvent(
                           widget.contact.id!,
-                          selectedType,
                           amount,
                           descriptionController.text.isNotEmpty
                               ? descriptionController.text
@@ -748,7 +592,119 @@ class _ContactDetailScreenState extends State<ContactDetailScreen> {
                   Navigator.pop(context);
                 }
               },
-              child: Text(localization?.translate('save_transaction') ?? 'Save Transaction'),
+              child: Text(localization?.translate('credit') ?? 'Credit'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _showDebitDialog() {
+    final amountController = TextEditingController();
+    final descriptionController = TextEditingController();
+    String? transactionImagePath;
+    final localization = AppLocalizations.of(context);
+
+    showDialog(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: Text(localization?.translate('debit_contact') ?? 'Debit Contact'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  controller: amountController,
+                  keyboardType: TextInputType.numberWithOptions(decimal: true),
+                  decoration: InputDecoration(
+                    labelText: localization?.translate('amount') ?? 'Amount',
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                TextField(
+                  controller: descriptionController,
+                  decoration: InputDecoration(
+                    labelText: localization?.translate('description') ?? 'Description',
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    GestureDetector(
+                      onTap: () => _showTransactionImagePicker(setDialogState, (path) {
+                        transactionImagePath = path;
+                      }),
+                      child: Stack(
+                        children: [
+                          CircleAvatar(
+                            radius: 35,
+                            backgroundColor: Theme.of(context).colorScheme.primaryContainer,
+                            backgroundImage: transactionImagePath != null
+                                ? FileImage(File(transactionImagePath!))
+                                : null,
+                            child: transactionImagePath == null
+                                ? const Icon(Icons.image, size: 24)
+                                : null,
+                          ),
+                          Positioned(
+                            bottom: 0,
+                            right: 0,
+                            child: Icon(
+                              transactionImagePath != null
+                                  ? Icons.edit
+                                  : Icons.add_a_photo,
+                              size: 14,
+                              color: Theme.of(context).colorScheme.primary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                if (transactionImagePath != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Text(
+                      localization?.translate('transaction_image') ?? 'Transaction Image',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: Text(localization?.translate('cancel') ?? 'Cancel'),
+            ),
+            ElevatedButton(
+              onPressed: () {
+                final amount = double.tryParse(amountController.text);
+                if (amount != null && amount > 0) {
+                  context.read<ContactBloc>().add(
+                        DebitContactEvent(
+                          widget.contact.id!,
+                          amount,
+                          descriptionController.text.isNotEmpty
+                              ? descriptionController.text
+                              : null,
+                          imagePath: transactionImagePath,
+                        ),
+                      );
+                  Navigator.pop(context);
+                }
+              },
+              child: Text(localization?.translate('debit') ?? 'Debit'),
             ),
           ],
         ),
@@ -974,11 +930,12 @@ class _ContactDetailScreenState extends State<ContactDetailScreen> {
     try {
       final calendarType = await SettingsService.getCalendar();
       final exportService = ContactExportService();
-      final availableDirectories = await exportService.getAvailableSaveDirectories();
-      String? selectedDirectory = availableDirectories.isNotEmpty ? availableDirectories.first : null;
-      final fileNameController = TextEditingController();
+      String? selectedDirectory = await _getDefaultExportDirectory();
+      final fileNameController = TextEditingController(
+       text: '${widget.contact.name}_${DateTime.now().toString().replaceAll(RegExp(r'[^0-9]'), '_').substring(0, 19)}.pdf',
+);
 
-      final result = await showDialog<bool>(
+      await showDialog<bool>(
         context: context,
         builder: (context) => StatefulBuilder(
           builder: (context, setDialogState) => AlertDialog(
@@ -987,64 +944,6 @@ class _ContactDetailScreenState extends State<ContactDetailScreen> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  localization?.translate('pdf_preview') ?? 'PDF Preview',
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
-                ),
-                const SizedBox(height: 8),
-                OutlinedButton.icon(
-                  onPressed: () async {
-                    final pdfBytes = await exportService.previewReport(
-                      contact: widget.contact,
-                      transactions: _transactions,
-                      calendarType: calendarType,
-                    );
-                    if (context.mounted) {
-                      showDialog(
-                        context: context,
-                        builder: (context) => AlertDialog(
-                          title: Text(localization?.translate('report_preview') ?? 'Report Preview'),
-                          content: Text('${localization?.translate('preview_pdf') ?? 'Preview PDF'}: ${pdfBytes.length} bytes'),
-                          actions: [
-                            TextButton(
-                              onPressed: () => Navigator.pop(context),
-                              child: Text(localization?.translate('cancel') ?? 'Close'),
-                            ),
-                          ],
-                        ),
-                      );
-                    }
-                  },
-                  icon: const Icon(Icons.visibility_outlined),
-                  label: Text(localization?.translate('preview_pdf') ?? 'Preview PDF'),
-                ),
-                const SizedBox(height: 16),
-                Text(
-                  localization?.translate('save_to_folder') ?? 'Save to Folder',
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
-                ),
-                const SizedBox(height: 8),
-                DropdownButtonFormField<String>(
-                  value: selectedDirectory,
-                  decoration: InputDecoration(
-                    labelText: localization?.translate('select_folder') ?? 'Select Folder',
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
-                  items: availableDirectories
-                      .map((dir) => DropdownMenuItem<String>(
-                            value: dir,
-                            child: Text(dir.split(Platform.pathSeparator).last),
-                          ))
-                      .toList(),
-                  onChanged: (value) {
-                    setDialogState(() {
-                      selectedDirectory = value;
-                    });
-                  },
-                ),
-                const SizedBox(height: 16),
                 Text(
                   localization?.translate('file_name') ?? 'File Name',
                   style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
@@ -1059,6 +958,49 @@ class _ContactDetailScreenState extends State<ContactDetailScreen> {
                     ),
                   ),
                 ),
+                const SizedBox(height: 16),
+                Text(
+                  localization?.translate('save_to_folder') ?? 'Save to Folder',
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        selectedDirectory != null
+                            ? selectedDirectory!
+                            : (localization?.translate('no_folder_selected') ?? 'No folder selected'),
+                        style: Theme.of(context).textTheme.bodySmall,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    TextButton.icon(
+                      onPressed: () async {
+                        try {
+                          final directory = await FilePicker.getDirectoryPath();
+                          if (directory != null && mounted) {
+                            setDialogState(() {
+                              selectedDirectory = directory;
+                            });
+                          }
+                        } catch (e) {
+                          if (mounted) {
+                            _scaffoldKey.currentState?.showSnackBar(
+                              SnackBar(
+                                content: Text('${localization?.translate('select_folder_failed') ?? 'Failed to select folder'}: $e'),
+                                backgroundColor: colorScheme.error,
+                              ),
+                            );
+                          }
+                        }
+                      },
+                      icon: const Icon(Icons.folder_open),
+                      label: Text(localization?.translate('change') ?? 'Change'),
+                    ),
+                  ],
+                ),
               ],
             ),
             actions: [
@@ -1066,48 +1008,100 @@ class _ContactDetailScreenState extends State<ContactDetailScreen> {
                 onPressed: () => Navigator.pop(context),
                 child: Text(localization?.translate('cancel') ?? 'Cancel'),
               ),
-              ElevatedButton(
+              OutlinedButton.icon(
                 onPressed: () async {
-                  if (selectedDirectory == null) {
-                    _scaffoldKey.currentState?.showSnackBar(
-                      SnackBar(
-                        content: Text(localization?.translate('please_select') ?? 'Please select'),
-                        backgroundColor: colorScheme.error,
-                      ),
+                  try {
+                    final pdfBytes = await exportService.previewReport(
+                      contact: widget.contact,
+                      transactions: _transactions,
+                      calendarType: calendarType,
                     );
-                    return;
+                    if (!mounted) return;
+                    
+                    File tempFile;
+                    try {
+                      final externalCaches = await getExternalCacheDirectories();
+                      if (externalCaches != null && externalCaches.isNotEmpty) {
+                        tempFile = File('${externalCaches.first.path}/contact_report_preview_${DateTime.now().millisecondsSinceEpoch}.pdf');
+                      } else {
+                        final tempDir = await getTemporaryDirectory();
+                        tempFile = File('${tempDir.path}/contact_report_preview_${DateTime.now().millisecondsSinceEpoch}.pdf');
+                      }
+                    } catch (e) {
+                      final tempDir = await getTemporaryDirectory();
+                      tempFile = File('${tempDir.path}/contact_report_preview_${DateTime.now().millisecondsSinceEpoch}.pdf');
+                    }
+                    
+                    await tempFile.writeAsBytes(pdfBytes);
+                    
+                    try {
+                      await _platformChannel.invokeMethod('openFile', {'filePath': tempFile.path});
+                    } on PlatformException catch (e) {
+                      if (mounted) {
+                        _scaffoldKey.currentState?.showSnackBar(
+                          SnackBar(
+                            content: Text('${localization?.translate('pdf_preview_failed') ?? 'Failed to open PDF preview'}: ${e.message}'),
+                            backgroundColor: colorScheme.error,
+                          ),
+                        );
+                      }
+                    }
+                  } catch (e) {
+                    if (mounted) {
+                      _scaffoldKey.currentState?.showSnackBar(
+                        SnackBar(
+                          content: Text('${localization?.translate('pdf_preview_failed') ?? 'Failed to open PDF preview'}: $e'),
+                          backgroundColor: colorScheme.error,
+                        ),
+                      );
+                    }
                   }
-                  Navigator.pop(context, true);
                 },
-                child: Text(localization?.translate('generate_report') ?? 'Generate Report'),
+                icon: const Icon(Icons.open_in_new),
+                label: Text(localization?.translate('preview_pdf') ?? 'Preview PDF'),
+              ),
+              ElevatedButton.icon(
+                onPressed: selectedDirectory == null
+                    ? null
+                    : () async {
+                        try {
+                          final customFileName = fileNameController.text.isNotEmpty ? fileNameController.text : null;
+                          final filePath = await exportService.generateContactTransactionReport(
+                            contact: widget.contact,
+                            transactions: _transactions,
+                            calendarType: calendarType,
+                            fileName: customFileName,
+                            saveDirectory: selectedDirectory,
+                          );
+                          if (!mounted) return;
+                          Navigator.pop(context, true);
+                          _scaffoldKey.currentState?.showSnackBar(
+                            SnackBar(
+                              content: Text('${localization?.translate('report_generated_successfully') ?? 'Report generated successfully'}: $filePath'),
+                              backgroundColor: colorScheme.secondary,
+                              action: SnackBarAction(
+                                label: localization?.translate('open_folder') ?? 'Open Folder',
+                                onPressed: () async {
+                                  final directory = p.dirname(filePath);
+                                  await FileOperationHelper.openDirectory(directory);
+                                },
+                              ),
+                            ),
+                          );
+                        } catch (e) {
+                          if (!mounted) return;
+                          _scaffoldKey.currentState?.showSnackBar(
+                            SnackBar(
+                              content: Text('${localization?.translate('report_generation_failed') ?? 'Failed to generate report'}: $e'),
+                              backgroundColor: colorScheme.error,
+                            ),
+                          );
+                        }
+                      },
+                icon: const Icon(Icons.picture_as_pdf),
+                label: Text(localization?.translate('generate_report') ?? 'Generate Report'),
               ),
             ],
-          ),
-        ),
-      );
-
-      if (result != true) return;
-
-      final customFileName = fileNameController.text.isNotEmpty ? fileNameController.text : null;
-      final filePath = await exportService.generateContactTransactionReport(
-        contact: widget.contact,
-        transactions: _transactions,
-        calendarType: calendarType,
-        fileName: customFileName,
-        saveDirectory: selectedDirectory,
-      );
-
-      if (!mounted) return;
-      _scaffoldKey.currentState?.showSnackBar(
-        SnackBar(
-          content: Text('${localization?.translate('report_generated_successfully') ?? 'Report generated successfully'}: $filePath'),
-          backgroundColor: colorScheme.secondary,
-          action: SnackBarAction(
-            label: localization?.translate('open_folder') ?? 'Open Folder',
-            onPressed: () async {
-              final directory = p.dirname(filePath);
-              await FileOperationHelper.openDirectory(directory);
-            },
           ),
         ),
       );
@@ -1122,10 +1116,32 @@ class _ContactDetailScreenState extends State<ContactDetailScreen> {
     }
   }
 
+  Future<String?> _getDefaultExportDirectory() async {
+    if (Platform.isAndroid) {
+      try {
+        final externalStorage = await getExternalStorageDirectory();
+        if (externalStorage != null) {
+          final documentsPath = p.join(p.dirname(p.dirname(p.dirname(p.dirname(externalStorage.path)))), 'Documents', 'Cache Notes');
+          final dir = Directory(documentsPath);
+          if (!await dir.exists()) {
+            await dir.create(recursive: true);
+          }
+          return documentsPath;
+        }
+      } catch (e) {
+        print('Could not get external storage directory: $e');
+      }
+    }
+    final appDocDir = await getApplicationDocumentsDirectory();
+    final cacheNotesDir = Directory(p.join(appDocDir.path, 'Cache Notes'));
+    if (!await cacheNotesDir.exists()) {
+      await cacheNotesDir.create(recursive: true);
+    }
+    return cacheNotesDir.path;
+  }
+
   String _formatTransactionDate(DateTime date) {
-    final localization = AppLocalizations.of(context);
-    final dateFormat = localization?.translate('date') ?? 'Date';
-    return '$dateFormat: ${date.day}/${date.month}/${date.year}';
+    return DateConverter.formatDate(date, _calendarType);
   }
 
   ImageProvider? _buildContactImageProvider() {
@@ -1180,6 +1196,45 @@ class _ContactDetailScreenState extends State<ContactDetailScreen> {
     if (path != null) {
       context.read<ContactBloc>().add(UpdateContactImageEvent(widget.contact.id!, path));
     }
+  }
+
+  void _showTransactionImagePicker(Function setDialogState, Function(String?) onImagePicked) {
+    final localization = AppLocalizations.of(context);
+    showModalBottomSheet(
+      context: context,
+      builder: (context) => SafeArea(
+        child: Wrap(
+          children: [
+            ListTile(
+              leading: const Icon(Icons.photo_library),
+              title: Text(localization?.translate('choose_from_gallery') ?? 'Choose from Gallery'),
+              onTap: () async {
+                Navigator.pop(context);
+                final service = ImagePickerService();
+                final path = await service.pickAndSaveImage(ImageSource.gallery, subdirectory: 'transaction_images');
+                if (path != null) {
+                  onImagePicked(path);
+                  setDialogState(() {});
+                }
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.camera_alt),
+              title: Text(localization?.translate('take_photo') ?? 'Take Photo'),
+              onTap: () async {
+                Navigator.pop(context);
+                final service = ImagePickerService();
+                final path = await service.pickAndSaveImage(ImageSource.camera, subdirectory: 'transaction_images');
+                if (path != null) {
+                  onImagePicked(path);
+                  setDialogState(() {});
+                }
+              },
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   void _removeContactImage() {

@@ -138,7 +138,7 @@ class ContactExportService {
       pw.Page(
         build: (pw.Context context) => pw.Column(
           crossAxisAlignment: pw.CrossAxisAlignment.start,
-           children: [
+          children: [
             pw.Text(
               'Transaction Report',
               style: pw.TextStyle(
@@ -148,45 +148,29 @@ class ContactExportService {
               ),
             ),
             pw.SizedBox(height: 10),
-            pw.Row(
-              crossAxisAlignment: pw.CrossAxisAlignment.start,
-              children: [
-                if (contact.imagePath != null && contact.imagePath!.isNotEmpty) ...[
-                  _buildContactImage(contact.imagePath!),
-                  pw.SizedBox(width: 12),
-                ],
-                pw.Expanded(
-                  child: pw.Column(
-                    crossAxisAlignment: pw.CrossAxisAlignment.start,
-                    children: [
-                      pw.Text(
-                        'Contact: ${contact.name}',
-                        style: pw.TextStyle(fontSize: 16, font: ttf),
-                      ),
-                      pw.SizedBox(height: 4),
-                      pw.Text(
-                        'Balance: ${contact.balance.toStringAsFixed(2)}',
-                        style: pw.TextStyle(fontSize: 14, font: ttf),
-                      ),
-                      if (contact.phone != null && contact.phone!.isNotEmpty) ...[
-                        pw.SizedBox(height: 4),
-                        pw.Text(
-                          'Phone: ${contact.phone!}',
-                          style: pw.TextStyle(fontSize: 14, font: ttf),
-                        ),
-                      ],
-                      if (contact.email != null && contact.email!.isNotEmpty) ...[
-                        pw.SizedBox(height: 4),
-                        pw.Text(
-                          'Email: ${contact.email!}',
-                          style: pw.TextStyle(fontSize: 14, font: ttf),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-              ],
+            pw.Text(
+              'Contact: ${contact.name}',
+              style: pw.TextStyle(fontSize: 16, font: ttf),
             ),
+            pw.SizedBox(height: 4),
+            pw.Text(
+              'Balance: ${contact.balance.toStringAsFixed(2)}',
+              style: pw.TextStyle(fontSize: 14, font: ttf),
+            ),
+            if (contact.phone != null && contact.phone!.isNotEmpty) ...[
+              pw.SizedBox(height: 4),
+              pw.Text(
+                'Phone: ${contact.phone!}',
+                style: pw.TextStyle(fontSize: 14, font: ttf),
+              ),
+            ],
+            if (contact.email != null && contact.email!.isNotEmpty) ...[
+              pw.SizedBox(height: 4),
+              pw.Text(
+                'Email: ${contact.email!}',
+                style: pw.TextStyle(fontSize: 14, font: ttf),
+              ),
+            ],
             pw.SizedBox(height: 10),
             pw.Text(
               'Generated: ${_formatDate(DateTime.now(), calendarType)}',
@@ -205,7 +189,7 @@ class ContactExportService {
               pw.Text('Transactions', style: pw.TextStyle(fontSize: 18, fontWeight: pw.FontWeight.bold, font: ttf)),
               pw.SizedBox(height: 10),
               pw.Table.fromTextArray(
-                headers: ['#', 'Type', 'Amount', 'Date', 'Description', 'Image'],
+                headers: ['#', 'Type', 'Amount', 'Date', 'Description'],
                 data: List<List<String>>.generate(
                   transactions.length,
                   (index) {
@@ -216,7 +200,6 @@ class ContactExportService {
                       t.amount.toStringAsFixed(2),
                       _formatDate(t.date, calendarType),
                       t.description ?? '',
-                      t.imagePath != null && t.imagePath!.isNotEmpty ? 'Yes' : 'No',
                     ];
                   },
                 ),
@@ -235,25 +218,6 @@ class ContactExportService {
     );
 
     return pdf;
-  }
-
-  pw.Widget _buildContactImage(String? imagePath) {
-    if (imagePath == null || imagePath.isEmpty) {
-      return pw.Container();
-    }
-    final file = File(imagePath);
-    if (!file.existsSync()) {
-      return pw.Container();
-    }
-    return pw.ClipRRect(
-      borderRadius: pw.BorderRadius.circular(8),
-      child: pw.Image.file(
-        file,
-        width: 64,
-        height: 64,
-        fit: pw.BoxFit.cover,
-      ),
-    );
   }
 
   Future<Directory> _getAccessibleDirectory() async {

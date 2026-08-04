@@ -4,7 +4,7 @@ abstract class ExpenseState extends Equatable {
   const ExpenseState();
 
   @override
-  List<Object> get props => [];
+  List<Object?> get props => [];
 }
 
 class ExpenseInitial extends ExpenseState {}
@@ -17,7 +17,7 @@ class ExpenseLoaded extends ExpenseState {
   const ExpenseLoaded(this.expenses);
 
   @override
-  List<Object> get props => [expenses];
+  List<Object?> get props => [expenses];
 }
 
 class ExpenseError extends ExpenseState {
@@ -26,5 +26,5 @@ class ExpenseError extends ExpenseState {
   const ExpenseError(this.message);
 
   @override
-  List<Object> get props => [message];
+  List<Object?> get props => [message];
 }

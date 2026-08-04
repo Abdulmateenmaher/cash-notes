@@ -46,10 +46,10 @@ class CategoryBloc extends Bloc<CategoryEvent, CategoryState> {
     if (failureOrSuccess.isRight()) {
       add(LoadCategoriesEvent()); // Reload categories after adding
     } else {
-      emit(failureOrSuccess.fold(
-        (failure) => CategoryError(failure.message ?? 'Failed to add category'),
-        (_) => CategoryInitial(), // Should not happen if it's a left
-      ));
+      emit(CategoryError(failureOrSuccess.fold(
+        (failure) => failure.message ?? 'Failed to add category',
+        (_) => 'Failed to add category',
+      )));
     }
   }
 
@@ -60,11 +60,10 @@ class CategoryBloc extends Bloc<CategoryEvent, CategoryState> {
     if (failureOrSuccess.isRight()) {
       add(LoadCategoriesEvent()); // Reload categories after updating
     } else {
-      emit(failureOrSuccess.fold(
-        (failure) =>
-            CategoryError(failure.message ?? 'Failed to update category'),
-        (_) => CategoryInitial(),
-      ));
+      emit(CategoryError(failureOrSuccess.fold(
+        (failure) => failure.message ?? 'Failed to update category',
+        (_) => 'Failed to update category',
+      )));
     }
   }
 
@@ -74,11 +73,10 @@ class CategoryBloc extends Bloc<CategoryEvent, CategoryState> {
     if (failureOrSuccess.isRight()) {
       add(LoadCategoriesEvent()); // Reload categories after deleting
     } else {
-      emit(failureOrSuccess.fold(
-        (failure) =>
-            CategoryError(failure.message ?? 'Failed to delete category'),
-        (_) => CategoryInitial(),
-      ));
+      emit(CategoryError(failureOrSuccess.fold(
+        (failure) => failure.message ?? 'Failed to delete category',
+        (_) => 'Failed to delete category',
+      )));
     }
   }
 

@@ -5,7 +5,7 @@ abstract class ThemeEvent extends Equatable {
   const ThemeEvent();
 
   @override
-  List<Object> get props => [];
+  List<Object?> get props => [];
 }
 
 class GetCurrentTheme extends ThemeEvent {}
@@ -16,5 +16,5 @@ class ThemeChanged extends ThemeEvent {
   const ThemeChanged({required this.themeMode});
 
   @override
-  List<Object> get props => [themeMode];
+  List<Object?> get props => [themeMode];
 }

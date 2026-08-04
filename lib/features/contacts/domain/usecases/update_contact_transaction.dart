@@ -11,7 +11,7 @@ class UpdateContactTransactionParams extends Equatable {
   const UpdateContactTransactionParams({required this.transaction});
 
   @override
-  List<Object> get props => [transaction];
+  List<Object?> get props => [transaction];
 }
 
 class UpdateContactTransaction implements UseCase<int, UpdateContactTransactionParams> {

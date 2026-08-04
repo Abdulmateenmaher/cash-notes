@@ -1,7 +1,5 @@
 # Cash Notes — Project Instruction Manual
 
-> **⚠️ AGENT INSTRUCTION**: When you make any change to the codebase — whether adding a new feature, modifying existing logic, renaming files, updating dependencies, or changing the database schema — you **must** update the relevant sections of this `INSTRUCTION.md` file to keep it accurate and current. An outdated instruction file misleads future agents and causes inconsistencies. first read well the changes and try To update all edits in file at once. Treat this file as a living document that evolves with the codebase.
-
 ---
 
 ## 1. Project Overview
@@ -30,6 +28,8 @@
 | `shamsi_date` | Shamsi (Solar/Hijri) calendar conversion |
 | `hijri` | Hijri (Lunar) calendar conversion |
 | `pdf` | PDF export generation |
+| `file_picker` | File/directory picker for folder selection |
+| `url_launcher` | Open PDF in system viewer |
 | `excel` | Excel (.xlsx) export generation |
 | `shared_preferences` | Local settings storage |
 | `local_auth` | Biometric authentication (fingerprint/face) |

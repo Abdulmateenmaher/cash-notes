@@ -2,6 +2,7 @@ import 'package:cash_notes/core/widgets/date_picker_dialogs.dart';
 import 'package:cash_notes/core/widgets/enhanced_3d_components.dart';
 import 'package:cash_notes/core/theme/app_theme.dart';
 
+import 'package:cash_notes/features/expenses/domain/entities/expense.dart';
 import '../bloc/expense_bloc.dart';
 import 'add_edit_expense_screen.dart';
 import 'expense_detail_screen.dart';
@@ -119,7 +120,7 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
     }
   }
 
-  void _showDeleteDialog(BuildContext context, expense) async {
+  void _showDeleteDialog(BuildContext context, Expense expense) async {
     final confirm = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
