@@ -327,7 +327,7 @@ class AppTheme {
       elevation: 0,
       foregroundColor: _lightOnSurface,
       titleTextStyle: TextStyle(
-        fontSize: 20,
+        fontSize: 14,
         fontWeight: FontWeight.w700,
         color: _lightOnSurface,
         letterSpacing: 0.5,
@@ -539,7 +539,7 @@ class AppTheme {
       elevation: 0,
       foregroundColor: _darkOnSurface,
       titleTextStyle: TextStyle(
-        fontSize: 20,
+        fontSize: 14,
         fontWeight: FontWeight.w700,
         color: _darkOnSurface,
         letterSpacing: 0.5,

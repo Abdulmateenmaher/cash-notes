@@ -1,10 +1,10 @@
 import 'package:cash_notes/core/localization/app_localizations.dart';
 import 'package:cash_notes/features/accounts/presentation/screens/accounts_screen.dart';
+import 'package:cash_notes/features/contacts/presentation/screens/contacts_screen.dart';
 import 'package:cash_notes/features/categories/presentation/screen/show_categories_screen.dart';
 import 'package:cash_notes/features/expenses/presentation/screens/expenses_screen.dart';
 import 'package:cash_notes/features/income/presentation/screens/income_screen.dart';
 import 'package:cash_notes/features/settings/presentation/screens/settings_screen.dart';
-import 'package:cash_notes/features/statistics/presentation/screens/statistics_screen.dart';
 import 'package:cash_notes/core/widgets/enhanced_3d_components.dart';
 import 'package:cash_notes/core/theme/app_theme.dart';
 import 'package:flutter/material.dart';
@@ -49,16 +49,14 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   }
 
   Future<bool> _onWillPop() async {
-    // If on any screen other than expenses (index 0), navigate to expenses
     if (_selectedIndex != 0) {
       setState(() {
         _selectedIndex = 0;
       });
-      return false; // Don't exit the app, just navigate to expenses
+      return false;
     } else {
-      // If already on expenses screen, implement double tap to exit
       if (_doubleBackExit) {
-        return true; // Allow app to exit
+        return true;
       }
 
       _doubleBackExit = true;
@@ -92,7 +90,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
       case 1:
         return IncomeScreen(scrollController: _scrollController);
       case 2:
-        return StatisticsScreen(scrollController: _scrollController);
+        return ContactsScreen(scrollController: _scrollController);
       case 3:
         return AccountsScreen(scrollController: _scrollController);
       case 4:
@@ -177,9 +175,9 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                   margin: const EdgeInsets.symmetric(horizontal: 2),
                 ),
                 GButton(
-                  icon: Icons.bar_chart_sharp,
-                  text: AppLocalizations.of(context)?.translate('statistics') ?? 'Statistics',
-                  backgroundColor: const Color(0xFF8B5CF6).withOpacity(0.8),
+                  icon: Icons.people_outlined,
+                  text: AppLocalizations.of(context)?.translate('contacts') ?? 'Contacts',
+                  backgroundColor: const Color(0xFF2196F3).withOpacity(0.8),
                   margin: const EdgeInsets.symmetric(horizontal: 2),
                 ),
                 GButton(

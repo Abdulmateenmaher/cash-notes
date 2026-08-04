@@ -1,3 +1,4 @@
+import 'package:cash_notes/core/database/database_manager.dart';
 import 'package:cash_notes/features/expenses/domain/entities/expense.dart';
 import 'package:flutter/material.dart';
 import 'package:cash_notes/core/services/settings_service.dart';
@@ -27,6 +28,7 @@ class ExpenseListItem extends StatefulWidget {
 class _ExpenseListItemState extends State<ExpenseListItem>
     with SingleTickerProviderStateMixin {
   String _selectedCurrency = 'AFN';
+  String _accountName = '';
   late AnimationController _animationController;
   late Animation<double> _slideAnimation;
   late Animation<double> _fadeAnimation;
@@ -35,6 +37,7 @@ class _ExpenseListItemState extends State<ExpenseListItem>
   void initState() {
     super.initState();
     _loadSettings();
+    _loadAccountName();
     _animationController = AnimationController(
       duration: const Duration(milliseconds: 300),
       vsync: this,
@@ -75,9 +78,22 @@ class _ExpenseListItemState extends State<ExpenseListItem>
         });
       }
     } catch (e) {
-      // If there is an error loading settings, we use the default currency ('AFN')
-      // and prevent a potential crash or hang that might stop the list item from rendering.
       debugPrint('Error loading currency setting for ExpenseListItem: $e');
+    }
+  }
+
+  void _loadAccountName() async {
+    try {
+      final account = await DatabaseManager()
+          .accountsDatabaseHelper
+          .readAccount(widget.expense.accountId);
+      if (mounted) {
+        setState(() {
+          _accountName = account?['name'] ?? 'Unknown Account';
+        });
+      }
+    } catch (e) {
+      debugPrint('Error loading account name for ExpenseListItem: $e');
     }
   }
 
@@ -148,29 +164,31 @@ class _ExpenseListItemState extends State<ExpenseListItem>
                   letterSpacing: 0.2,
                 ),
               ),
-              subtitle: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const SizedBox(height: 4),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
-                    decoration: BoxDecoration(
-                      color: colorScheme.primaryContainer.withOpacity(0.6),
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(
-                        color: colorScheme.primary.withOpacity(0.2),
-                        width: 0.5,
-                      ),
-                    ),
-                    child: Text(
-                      widget.expense.category,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: colorScheme.primary,
-                        fontWeight: FontWeight.w600,
-                        fontSize: 12,
-                      ),
-                    ),
-                  ),
+               subtitle: Column(
+                 crossAxisAlignment: CrossAxisAlignment.start,
+                 children: [
+                   const SizedBox(height: 4),
+                   Container(
+                     padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                     decoration: BoxDecoration(
+                       color: colorScheme.secondaryContainer.withOpacity(0.6),
+                       borderRadius: BorderRadius.circular(8),
+                       border: Border.all(
+                         color: colorScheme.secondary.withOpacity(0.2),
+                         width: 0.5,
+                       ),
+                     ),
+                     child: Text(
+                       _accountName.isEmpty
+                           ? widget.expense.category
+                           : _accountName,
+                       style: theme.textTheme.bodySmall?.copyWith(
+                         color: colorScheme.secondary,
+                         fontWeight: FontWeight.w600,
+                         fontSize: 12,
+                       ),
+                     ),
+                   ),
                   const SizedBox(height: 6),
                   Row(
                     children: [LocalizedDateText(

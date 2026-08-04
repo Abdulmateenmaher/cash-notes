@@ -1,4 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <paths xmlns:android="http://schemas.android.com/apk/res/android">
     <external-path name="external_files" path="."/>
+    <external-files-path name="external_files_images" path="."/>
+    <external-files-path name="external_cache_images" path="cache"/>
+    <cache-path name="cache_files" path="."/>
+    <files-path name="internal_files" path="."/>
+    <files-path name="internal_images" path="contact_images"/>
+    <files-path name="internal_transaction_images" path="transaction_images"/>
 </paths>

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'dart:math' as math;
 
+const double customToolbarHeight = 30.0;
+
 class CustomAppBar extends StatefulWidget implements PreferredSizeWidget {
   final String title;
   final Widget? summaryWidget;
@@ -22,9 +24,9 @@ class CustomAppBar extends StatefulWidget implements PreferredSizeWidget {
 
   @override
   Size get preferredSize => Size.fromHeight(
-    kToolbarHeight +
+    customToolbarHeight +
     MediaQueryData.fromView(WidgetsBinding.instance.platformDispatcher.views.first).padding.top +
-    (summaryWidget != null ? 160 : 0), // Increased to account for larger summary widget height
+    (summaryWidget != null ? 160 : 0),
   );
 }
 
@@ -83,7 +85,7 @@ class _CustomAppBarState extends State<CustomAppBar>
               children: [
                 // Main AppBar content
                 SizedBox(
-                  height: kToolbarHeight,
+                   height: customToolbarHeight,
                   child: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 16),
                     child: Row(
@@ -110,11 +112,11 @@ class _CustomAppBarState extends State<CustomAppBar>
                         Expanded(
                           child: Text(
                             widget.title,
-                            style: TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.w600,
-                              color: theme.colorScheme.onSurface,
-                              shadows: [
+                             style: TextStyle(
+                               fontSize: 18,
+                               fontWeight: FontWeight.w600,
+                               color: theme.colorScheme.onSurface,
+                               shadows: [
                                 Shadow(
                                   color: Colors.black.withOpacity(0.7),
                                   blurRadius: 4,
@@ -202,7 +204,7 @@ class _CustomAppBarState extends State<CustomAppBar>
                     ),
                     child: ConstrainedBox(
                       constraints: const BoxConstraints(
-                        maxHeight: 150, // Increased height to show all filters
+                        maxHeight: 150,
                         minHeight: 100,
                       ),
                       child: widget.summaryWidget!,

@@ -14,6 +14,7 @@ import 'package:cash_notes/core/services/settings_service.dart';
 import 'package:cash_notes/core/services/enterprise_security_service.dart';
 import 'package:cash_notes/core/utils/file_operation_helper.dart';
 import 'package:cash_notes/features/categories/presentation/screen/show_categories_screen.dart';
+import 'package:cash_notes/features/statistics/presentation/screens/statistics_screen.dart';
 import 'package:cash_notes/features/trash/presentation/screens/trash_screen.dart';
 import 'package:cash_notes/features/settings/presentation/screens/enterprise_security_settings_screen.dart';
 import 'package:cash_notes/features/settings/presentation/screens/export_settings_screen.dart';
@@ -770,17 +771,48 @@ onTap: () => _showLanguageDialog(
                                 },
                               ),
                             ),
-                            const Divider(height: 1),
-                            ListTile(
-                              leading: const Icon(Icons.cloud_sync),
-                              title: Text(AppLocalizations.of(context)
-                                      ?.translate('data_sync') ??
-                                  'Data Sync'),
-                              trailing:
-                                  const Icon(Icons.arrow_forward_ios, size: 16),
-                              onTap: () =>
-                                  _showComingSoonSnackBar(context), // Updated
-                            ),
+                       const Divider(height: 1),
+                        ListTile(
+                          leading: Icon(
+                            Icons.bar_chart_sharp,
+                            color: Theme.of(context).colorScheme.primary,
+                          ),
+                          title: Text(
+                            AppLocalizations.of(context)
+                                    ?.translate('statistics') ??
+                                'Statistics',
+                            style: const TextStyle(fontWeight: FontWeight.w600),
+                          ),
+                          subtitle: Text(AppLocalizations.of(context)
+                                  ?.translate('view_statistics') ??
+                              'View expense and income statistics'),
+                          trailing:
+                              const Icon(Icons.arrow_forward_ios, size: 16),
+                          onTap: () {
+                            Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) => const StatisticsScreen(),
+                              ),
+                            );
+                          },
+                        ),
+                        const Divider(height: 1),
+                        ListTile(
+                          leading: Icon(
+                            Icons.analytics,
+                            color: Theme.of(context).colorScheme.primary,
+                          ),
+                          title: Text(
+                            AppLocalizations.of(context)
+                                    ?.translate('financial_reports') ??
+                                'Financial Reports',
+                            style: const TextStyle(fontWeight: FontWeight.w600),
+                          ),
+                          trailing:
+                              const Icon(Icons.arrow_forward_ios, size: 16),
+                          onTap: () =>
+                              _showComingSoonSnackBar(context),
+                        ),
 const Divider(height: 1),
                           ],
                         ),

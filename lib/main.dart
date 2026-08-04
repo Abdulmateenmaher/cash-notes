@@ -12,6 +12,21 @@ import 'package:cash_notes/features/categories/domain/usecases/get_all_categorie
 import 'package:cash_notes/features/categories/domain/usecases/update_category.dart';
 import 'package:cash_notes/features/categories/presentation/bloc/category_bloc.dart';
 import 'package:cash_notes/features/categories/presentation/bloc/category_event.dart';
+import 'package:cash_notes/features/contacts/data/repositories/contact_repository_impl.dart';
+import 'package:cash_notes/features/contacts/domain/usecases/add_contact.dart';
+import 'package:cash_notes/features/contacts/domain/usecases/credit_contact.dart';
+import 'package:cash_notes/features/contacts/domain/usecases/debit_contact.dart';
+import 'package:cash_notes/features/contacts/domain/usecases/delete_contact.dart';
+import 'package:cash_notes/features/contacts/domain/usecases/get_all_contacts.dart';
+import 'package:cash_notes/features/contacts/domain/usecases/get_contact_transactions.dart';
+import 'package:cash_notes/features/contacts/domain/usecases/restore_contact.dart';
+import 'package:cash_notes/features/contacts/domain/usecases/update_contact.dart';
+import 'package:cash_notes/features/contacts/domain/usecases/update_contact_image.dart';
+import 'package:cash_notes/features/contacts/domain/usecases/update_contact_transaction.dart';
+import 'package:cash_notes/features/contacts/domain/usecases/update_contact_transaction_image.dart';
+import 'package:cash_notes/features/contacts/domain/usecases/delete_contact_transaction.dart';
+import 'package:cash_notes/features/contacts/presentation/bloc/contact_bloc.dart';
+import 'package:cash_notes/features/contacts/presentation/bloc/contact_event.dart';
 import 'package:cash_notes/features/expenses/data/repositories/expense_repository_impl.dart';
 import 'package:cash_notes/features/expenses/domain/usecases/add_expense.dart';
 import 'package:cash_notes/features/expenses/domain/usecases/delete_expense.dart';
@@ -156,6 +171,26 @@ class MainAppState extends State<MyApp> {
         ),
         BlocProvider(
           create: (context) => SettingsBloc()..add(LoadSettings()),
+        ),
+        BlocProvider(
+          create: (context) {
+            final contactRepository = ContactRepositoryImpl(
+                databaseHelper: DatabaseManager().contactsDatabaseHelper);
+            return ContactBloc(
+              addContact: AddContact(contactRepository),
+              deleteContact: DeleteContact(contactRepository),
+              getAllContacts: GetAllContacts(contactRepository),
+              updateContact: UpdateContact(contactRepository),
+              updateContactImage: UpdateContactImage(contactRepository),
+              updateContactTransactionImage: UpdateContactTransactionImage(contactRepository),
+              restoreContact: RestoreContact(contactRepository),
+              creditContact: CreditContact(contactRepository),
+              debitContact: DebitContact(contactRepository),
+              getContactTransactions: GetContactTransactions(contactRepository),
+              deleteContactTransaction: DeleteContactTransaction(contactRepository),
+              updateContactTransaction: UpdateContactTransaction(contactRepository),
+            )..add(LoadContactsEvent());
+          },
         ),
       ],
       child: BlocBuilder<ThemeCubit, ThemeMode>(

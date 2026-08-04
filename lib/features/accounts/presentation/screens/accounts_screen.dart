@@ -791,7 +791,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
               ],
             )
           : PreferredSize(
-              preferredSize: const Size.fromHeight(kToolbarHeight + 160),
+              preferredSize: const Size.fromHeight(customToolbarHeight + 160),
               child: Transform.translate(
                 offset: const Offset(0, -10),
                 child: CustomAppBar(
@@ -827,7 +827,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
             )) as PreferredSizeWidget?,
       body: ListView.builder(
         controller: widget.scrollController,
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.symmetric(horizontal: 0, vertical: 16),
         itemCount: filteredAccounts.length,
         itemBuilder: (context, index) {
           final account = filteredAccounts[index];

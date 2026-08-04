@@ -12,11 +12,13 @@ class DatabaseVersionManager {
     MigrationStep(version: 8, description: 'Added timestamps'),
     MigrationStep(version: 9, description: 'Added account_types table'),
     MigrationStep(version: 10, description: 'Added transaction_type to account_types and created static types'),
+    MigrationStep(version: 11, description: 'Added contacts and contact_transactions tables'),
+    MigrationStep(version: 12, description: 'Added image_path column to contacts and contact_transactions tables'),
   ];
 
   /// Return the latest version
   static int getCurrentVersion() {
-    return initialVersion + migrationSteps.length; // This returns 9
+    return initialVersion + migrationSteps.length;
   }
 
   /// Get all migration steps that need to be applied from a given version

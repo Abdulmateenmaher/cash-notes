@@ -177,13 +177,13 @@ class BaseDatabaseHelper {
   }
 
   Future _createDB(Database db, int version) async {
-    // Create all tables
     await _createAccountsTable(db);
     await _createCategoriesTable(db);
     await _createExpensesTable(db);
     await _createIncomeTable(db);
     await _createSettingsTable(db);
     await _createAccountTypesTable(db);
+    await _createContactsTable(db);
   }
 
   Future<void> _createAccountsTable(Database db) async {
@@ -250,8 +250,8 @@ class BaseDatabaseHelper {
     )''');
   }
 
-  Future<void> _createAccountTypesTable(Database db) async {
-    await db.execute('''CREATE TABLE account_types (
+Future<void> _createAccountTypesTable(Database db) async {
+    await db.execute('''CREATE TABLE IF NOT EXISTS account_types (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       name TEXT NOT NULL UNIQUE,
       icon INTEGER NOT NULL,
@@ -259,7 +259,6 @@ class BaseDatabaseHelper {
       is_default INTEGER DEFAULT 0
     )''');
 
-    // Insert default account types
     final defaultAccountTypes = [
       {'name': 'Cash', 'icon': Icons.account_balance_wallet.codePoint, 'is_default': 1},
       {'name': 'Bank', 'icon': Icons.account_balance.codePoint, 'is_default': 1},
@@ -272,10 +271,72 @@ class BaseDatabaseHelper {
     }
   }
 
+  Future<void> _createContactsTable(Database db) async {
+    await db.execute('''CREATE TABLE IF NOT EXISTS contacts (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      name TEXT NOT NULL,
+      phone TEXT,
+      email TEXT,
+      address TEXT,
+      type TEXT NOT NULL DEFAULT 'person',
+      balance REAL NOT NULL DEFAULT 0.0,
+      image_path TEXT,
+      is_deleted INTEGER DEFAULT 0,
+      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    )''');
+
+    await db.execute('''CREATE TABLE IF NOT EXISTS contact_transactions (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      contact_id INTEGER NOT NULL,
+      type TEXT NOT NULL,
+      amount REAL NOT NULL,
+      description TEXT,
+      date TEXT NOT NULL,
+      image_path TEXT,
+      is_deleted INTEGER DEFAULT 0,
+      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      FOREIGN KEY (contact_id) REFERENCES contacts(id) ON DELETE CASCADE
+    )''');
+  }
+
+  Future<void> _migrateToVersion11(Database db) async {
+    await db.execute('''CREATE TABLE IF NOT EXISTS contacts (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      name TEXT NOT NULL,
+      phone TEXT,
+      email TEXT,
+      address TEXT,
+      type TEXT NOT NULL DEFAULT 'person',
+      balance REAL NOT NULL DEFAULT 0.0,
+      is_deleted INTEGER DEFAULT 0,
+      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    )''');
+
+    await db.execute('''CREATE TABLE IF NOT EXISTS contact_transactions (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      contact_id INTEGER NOT NULL,
+      type TEXT NOT NULL,
+      amount REAL NOT NULL,
+      description TEXT,
+      date TEXT NOT NULL,
+      is_deleted INTEGER DEFAULT 0,
+      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      FOREIGN KEY (contact_id) REFERENCES contacts(id) ON DELETE CASCADE
+    )''');
+  }
+
+  Future<void> _migrateToVersion12(Database db) async {
+    await _safeAddColumn(db, 'contacts', 'image_path', 'image_path TEXT');
+    await _safeAddColumn(db, 'contact_transactions', 'image_path', 'image_path TEXT');
+  }
+
   Future _upgradeDB(Database db, int oldVersion, int newVersion) async {
     print('Database upgrade triggered from version $oldVersion to $newVersion');
     
-    // Run migrations step by step based on the old version
     if (oldVersion < 2) {
       await _migrateToVersion2(db);
     }
@@ -302,6 +363,12 @@ class BaseDatabaseHelper {
     }
     if (oldVersion < 10) {
       await _migrateToVersion10(db);
+    }
+    if (oldVersion < 11) {
+      await _migrateToVersion11(db);
+    }
+    if (oldVersion < 12) {
+      await _migrateToVersion12(db);
     }
   }
 

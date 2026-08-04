@@ -421,7 +421,7 @@ class _IncomeScreenState extends State<IncomeScreen> {
               ],
             )
           : PreferredSize(
-              preferredSize: const Size.fromHeight(kToolbarHeight + 160),
+              preferredSize: const Size.fromHeight(customToolbarHeight + 160),
               child: Transform.translate(
                 offset: const Offset(0, -10),
                 child: CustomAppBar(
