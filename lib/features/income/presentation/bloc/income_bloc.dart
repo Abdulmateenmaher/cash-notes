@@ -42,7 +42,7 @@ class IncomeBloc extends Bloc<IncomeEvent, IncomeState> {
     emit(IncomeLoading());
     final failureOrIncomes = await getAllIncomes(GetIncomesParams(accountId: event.accountId));
     emit(failureOrIncomes.fold(
-      (failure) => IncomeError('Failed to load incomes'),
+      (failure) => const IncomeError('Failed to load incomes'),
       (incomes) {
         incomes.sort((a, b) => b.date.compareTo(a.date)); // Sort descending
         return IncomeLoaded(incomes);
@@ -58,7 +58,7 @@ class IncomeBloc extends Bloc<IncomeEvent, IncomeState> {
       add(LoadIncomesEvent(accountId: _lastAccountId)); // Reload incomes after adding with same filter
     } else {
       emit(failureOrSuccess.fold(
-        (failure) => IncomeError('Failed to add income'),
+        (failure) => const IncomeError('Failed to add income'),
         (_) => IncomeInitial(), // Should not happen if it's a left
       ));
     }
@@ -72,7 +72,7 @@ class IncomeBloc extends Bloc<IncomeEvent, IncomeState> {
       add(LoadIncomesEvent(accountId: _lastAccountId)); // Reload incomes after updating with same filter
     } else {
       emit(failureOrSuccess.fold(
-        (failure) => IncomeError('Failed to update income'),
+        (failure) => const IncomeError('Failed to update income'),
         (_) => IncomeInitial(),
       ));
     }
@@ -85,7 +85,7 @@ class IncomeBloc extends Bloc<IncomeEvent, IncomeState> {
       add(LoadIncomesEvent(accountId: _lastAccountId)); // Reload incomes after deleting with same filter
     } else {
       emit(failureOrSuccess.fold(
-        (failure) => IncomeError('Failed to delete income'),
+        (failure) => const IncomeError('Failed to delete income'),
         (_) => IncomeInitial(),
       ));
     }
@@ -98,7 +98,7 @@ class IncomeBloc extends Bloc<IncomeEvent, IncomeState> {
       add(LoadIncomesEvent(accountId: _lastAccountId)); // Reload incomes after deleting with same filter
     } else {
       emit(failureOrSuccess.fold(
-        (failure) => IncomeError('Failed to delete multiple incomes'),
+        (failure) => const IncomeError('Failed to delete multiple incomes'),
         (_) => IncomeInitial(),
       ));
     }
@@ -112,7 +112,7 @@ class IncomeBloc extends Bloc<IncomeEvent, IncomeState> {
     final failureOrIncomes = await getAllIncomes(GetIncomesParams(accountId: event.accountId));
     
     if (failureOrIncomes.isLeft()) {
-      emit(IncomeError('Failed to load incomes'));
+      emit(const IncomeError('Failed to load incomes'));
     } else {
       final incomes = failureOrIncomes.getOrElse(() => []);
       final filteredIncomes = _filterIncomesByType(incomes, event.filterType, event.dateRange);
@@ -129,7 +129,7 @@ class IncomeBloc extends Bloc<IncomeEvent, IncomeState> {
         return incomes.where((e) => _isSameDay(e.date, now)).toList();
       case FilterType.week:
         final weekStart = now.subtract(Duration(days: now.weekday - 1));
-        final weekEnd = weekStart.add(Duration(days: 7));
+        final weekEnd = weekStart.add(const Duration(days: 7));
         return incomes
             .where((e) => e.date.isAfter(weekStart) && e.date.isBefore(weekEnd))
             .toList();

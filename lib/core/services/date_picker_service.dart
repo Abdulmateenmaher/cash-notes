@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import '../constants/calendars.dart';
-import 'calendar_service.dart' hide CalendarType;
 import 'settings_service.dart';
 
 class DatePickerService {

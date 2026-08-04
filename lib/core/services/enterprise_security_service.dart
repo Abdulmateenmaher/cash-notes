@@ -315,7 +315,7 @@ class EnterpriseSecurityService {
       final authenticated = await _auth.authenticate(
         localizedReason: AppLocalizations.of(context)?.translate('authenticate_access_app') ??
                          'Authenticate to access the app',
-        options: AuthenticationOptions(
+        options: const AuthenticationOptions(
           stickyAuth: true,
           biometricOnly: true,
           useErrorDialogs: true,

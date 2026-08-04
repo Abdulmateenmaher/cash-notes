@@ -47,7 +47,7 @@ class CategoryRepositoryImpl implements CategoryRepository {
   Future<Either<Failure, List<CategoryEntity>>> getAllCategories() async {
     try {
       final categories = await databaseHelper.readAllCategories();
-      return Right(categories as List<CategoryEntity>);
+      return Right(categories);
     } catch (e) {
       return Left(DatabaseFailure(e.toString()));
     }

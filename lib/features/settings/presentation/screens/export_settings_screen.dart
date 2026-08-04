@@ -1,12 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:cash_notes/core/bloc/settings/settings_bloc.dart';
-import 'package:cash_notes/core/bloc/settings/settings_event.dart';
 import 'package:cash_notes/core/bloc/settings/settings_state.dart';
-import 'package:cash_notes/core/services/enterprise_export_service.dart';
+import 'package:cash_notes/core/services/enhanced_export_service.dart';
 import 'package:cash_notes/core/localization/app_localizations.dart';
 import 'package:cash_notes/core/services/settings_service.dart' as SettingsServiceForSettings;
-import 'package:cash_notes/core/database/database_manager.dart';
+import 'package:cash_notes/core/models/export_filter_criteria.dart';
+import 'package:cash_notes/core/utils/file_operation_helper.dart';
+import 'advanced_export_filter_screen.dart';
 
 class ExportSettingsScreen extends StatefulWidget {
   const ExportSettingsScreen({super.key});
@@ -16,9 +17,9 @@ class ExportSettingsScreen extends StatefulWidget {
 }
 
 class _ExportSettingsScreenState extends State<ExportSettingsScreen> {
-  final EnterpriseExportService _exportService = EnterpriseExportService();
+  final EnhancedExportService _exportService = EnhancedExportService();
   
-  // Enterprise export settings - initialize from persistent storage
+  // Enterprise export settings
   bool _complianceExport = false;
   bool _encryptedExport = false;
   bool _includeAuditTrail = false;
@@ -28,6 +29,10 @@ class _ExportSettingsScreenState extends State<ExportSettingsScreen> {
   bool _autoExport = false;
   String _autoExportSchedule = 'monthly';
   String _exportDestination = 'downloads';
+  
+  // Advanced filter criteria
+  ExportFilterCriteria _filterCriteria = ExportFilterCriteria.all();
+  bool _useAdvancedFilters = false;
   
   @override
   void initState() {
@@ -46,6 +51,7 @@ class _ExportSettingsScreenState extends State<ExportSettingsScreen> {
     _autoExport = await _getBoolSetting('autoExport', defaultValue: false);
     _autoExportSchedule = await _getStringSetting('autoExportSchedule', defaultValue: 'monthly');
     _exportDestination = await _getStringSetting('exportDestination', defaultValue: 'downloads');
+    _useAdvancedFilters = await _getBoolSetting('useAdvancedFilters', defaultValue: false);
     
     if (mounted) {
       setState(() {});
@@ -105,12 +111,6 @@ class _ExportSettingsScreenState extends State<ExportSettingsScreen> {
                                 AppLocalizations.of(context)?.translate('csv') ?? 'CSV',
                               ),
                             ),
-                            DropdownMenuItem(
-                              value: 'json',
-                              child: Text(
-                                AppLocalizations.of(context)?.translate('json') ?? 'JSON',
-                              ),
-                            ),
                           ],
                           onChanged: (String? value) async {
                             if (value != null) {
@@ -123,59 +123,100 @@ class _ExportSettingsScreenState extends State<ExportSettingsScreen> {
                         ),
                       ),
                       const Divider(height: 1),
-                      // Data Range Selection
-                      ListTile(
+                      
+                      // Advanced Filters Toggle
+                      SwitchListTile(
                         title: Text(
-                          AppLocalizations.of(context)?.translate('data_range') ?? 'Data Range',
+                          AppLocalizations.of(context)?.translate('use_advanced_filters') ?? 'Use Advanced Filters',
                         ),
                         subtitle: Text(
-                          _getDataRangeDisplayName(_dataRange),
+                          AppLocalizations.of(context)?.translate('advanced_filters_description') ?? 
+                          'Enable advanced filtering options for more precise exports',
                         ),
-                        trailing: DropdownButton<String>(
-                          value: _dataRange,
-                          items: [
-                            DropdownMenuItem(
-                              value: 'all',
-                              child: Text(
-                                AppLocalizations.of(context)?.translate('all_data') ?? 'All Data',
-                              ),
-                            ),
-                            DropdownMenuItem(
-                              value: 'last_month',
-                              child: Text(
-                                AppLocalizations.of(context)?.translate('last_month') ?? 'Last Month',
-                              ),
-                            ),
-                            DropdownMenuItem(
-                              value: 'last_quarter',
-                              child: Text(
-                                AppLocalizations.of(context)?.translate('last_quarter') ?? 'Last Quarter',
-                              ),
-                            ),
-                            DropdownMenuItem(
-                              value: 'last_year',
-                              child: Text(
-                                AppLocalizations.of(context)?.translate('last_year') ?? 'Last Year',
-                              ),
-                            ),
-                            DropdownMenuItem(
-                              value: 'custom',
-                              child: Text(
-                                AppLocalizations.of(context)?.translate('custom') ?? 'Custom',
-                              ),
-                            ),
-                          ],
-                          onChanged: (String? value) async {
-                            if (value != null) {
-                              setState(() {
-                                _dataRange = value;
-                              });
-                              await _saveStringSetting('dataRange', value);
-                            }
-                          },
-                        ),
+                        value: _useAdvancedFilters,
+                        onChanged: (value) async {
+                          setState(() {
+                            _useAdvancedFilters = value;
+                          });
+                          await _saveBoolSetting('useAdvancedFilters', value);
+                        },
+                        secondary: const Icon(Icons.filter_list),
                       ),
+                      
+                      // Advanced Filters Button
+                      if (_useAdvancedFilters)
+                        ListTile(
+                          leading: const Icon(Icons.tune),
+                          title: Text(
+                            AppLocalizations.of(context)?.translate('configure_filters') ?? 'Configure Filters',
+                          ),
+                          subtitle: Text(
+                            _filterCriteria.hasFilters 
+                                ? (AppLocalizations.of(context)?.translate('filters_active') ?? 'Filters Active')
+                                : (AppLocalizations.of(context)?.translate('no_filters_applied') ?? 'No Filters Applied'),
+                          ),
+                          trailing: const Icon(Icons.arrow_forward_ios),
+                          onTap: () => _openAdvancedFilters(),
+                        ),
+                      
                       const Divider(height: 1),
+                      
+                      // Data Range Selection (for basic mode)
+                      if (!_useAdvancedFilters)
+                        ListTile(
+                          title: Text(
+                            AppLocalizations.of(context)?.translate('data_range') ?? 'Data Range',
+                          ),
+                          subtitle: Text(
+                            _getDataRangeDisplayName(_dataRange),
+                          ),
+                          trailing: DropdownButton<String>(
+                            value: _dataRange,
+                            items: [
+                              DropdownMenuItem(
+                                value: 'all',
+                                child: Text(
+                                  AppLocalizations.of(context)?.translate('all_data') ?? 'All Data',
+                                ),
+                              ),
+                              DropdownMenuItem(
+                                value: 'last_month',
+                                child: Text(
+                                  AppLocalizations.of(context)?.translate('last_month') ?? 'Last Month',
+                                ),
+                              ),
+                              DropdownMenuItem(
+                                value: 'last_quarter',
+                                child: Text(
+                                  AppLocalizations.of(context)?.translate('last_quarter') ?? 'Last Quarter',
+                                ),
+                              ),
+                              DropdownMenuItem(
+                                value: 'last_year',
+                                child: Text(
+                                  AppLocalizations.of(context)?.translate('last_year') ?? 'Last Year',
+                                ),
+                              ),
+                              DropdownMenuItem(
+                                value: 'custom',
+                                child: Text(
+                                  AppLocalizations.of(context)?.translate('custom') ?? 'Custom',
+                                ),
+                              ),
+                            ],
+                            onChanged: (String? value) async {
+                              if (value != null) {
+                                setState(() {
+                                  _dataRange = value;
+                                });
+                                await _saveStringSetting('dataRange', value);
+                              }
+                            },
+                          ),
+                        ),
+                      
+                      const Divider(height: 1),
+                      
                       // Compliance Export Toggle
                       SwitchListTile(
                         title: Text(
@@ -301,24 +342,6 @@ class _ExportSettingsScreenState extends State<ExportSettingsScreen> {
                             }
                           },
                         ),
-                      ),
-                      const Divider(height: 1),
-                      // Separate Compliance Report Toggle
-                      SwitchListTile(
-                        title: Text(
-                          AppLocalizations.of(context)?.translate('detailed_compliance_report') ?? 'Detailed Compliance Report',
-                        ),
-                        subtitle: Text(
-                          AppLocalizations.of(context)?.translate('detailed_compliance_description') ?? 
-                          'Include detailed compliance information for auditing',
-                        ),
-                        value: _complianceExport,
-                        onChanged: (value) async {
-                          setState(() {
-                            _complianceExport = value;
-                          });
-                          await _saveBoolSetting('complianceExport', value);
-                        },
                       ),
                     ],
                   ),
@@ -447,9 +470,10 @@ class _ExportSettingsScreenState extends State<ExportSettingsScreen> {
       },
     );
 
-    // Perform enterprise export based on format with timeout
-    Future<String> exportFuture = _exportService.exportWithEnterpriseFeatures(
+    // Perform enhanced export with filtering
+    Future<String> exportFuture = _exportService.exportWithAdvancedFilters(
       format: _exportFormat,
+      criteria: _getExportCriteria(),
       includeAuditTrail: _includeAuditTrail,
       complianceExport: _complianceExport,
       exportDestination: _exportDestination,
@@ -467,23 +491,9 @@ class _ExportSettingsScreenState extends State<ExportSettingsScreen> {
         Navigator.pop(dialogContext!);
       }
 
-      // Show success message with file path
+      // Show success message with enhanced actions
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              '${AppLocalizations.of(context)?.translate('export_success') ?? 'Data exported successfully'}\n'
-              '${AppLocalizations.of(context)?.translate('file_saved_to') ?? 'File saved to'}: $filePath'
-            ),
-            duration: const Duration(seconds: 10),
-            action: SnackBarAction(
-              label: AppLocalizations.of(context)?.translate('open_folder') ?? 'Open Folder',
-              onPressed: () {
-                // TODO: Implement open folder functionality
-              },
-            ),
-          ),
-        );
+        FileOperationHelper.showExportSuccessWithBothActions(context, filePath);
       }
     }).catchError((error) {
       // Dismiss the dialog
@@ -503,6 +513,70 @@ class _ExportSettingsScreenState extends State<ExportSettingsScreen> {
     });
   }
 
+  /// Get export criteria based on current settings
+  ExportFilterCriteria _getExportCriteria() {
+    if (_useAdvancedFilters) {
+      return _filterCriteria;
+    } else {
+      // Convert basic data range to filter criteria
+      switch (_dataRange) {
+        case 'last_month':
+          final now = DateTime.now();
+          final startDate = DateTime(now.year, now.month - 1, 1);
+          final endDate = DateTime(now.year, now.month, 0);
+          return ExportFilterCriteria(
+            dateRange: DateTimeRange(start: startDate, end: endDate),
+          );
+        case 'last_quarter':
+          final now = DateTime.now();
+          final quarter = ((now.month - 1) ~/ 3);
+          final startMonth = quarter * 3 + 1;
+          final startDate = DateTime(now.year, startMonth, 1);
+          final endDate = DateTime(now.year, startMonth + 3, 0);
+          return ExportFilterCriteria(
+            dateRange: DateTimeRange(start: startDate, end: endDate),
+          );
+        case 'last_year':
+          final now = DateTime.now();
+          return ExportFilterCriteria(
+            dateRange: DateTimeRange(
+              start: DateTime(now.year - 1, 1, 1),
+              end: DateTime(now.year - 1, 12, 31),
+            ),
+          );
+        case 'custom':
+          // For custom, we'd need to show a date picker
+          // For now, fall back to all data
+          return ExportFilterCriteria.all();
+        default:
+          return ExportFilterCriteria.all();
+      }
+    }
+  }
+
+  /// Open advanced filter screen
+  Future<void> _openAdvancedFilters() async {
+    final result = await Navigator.push<ExportFilterCriteria>(
+      context,
+      MaterialPageRoute(
+        builder: (context) => AdvancedExportFilterScreen(
+          initialCriteria: _filterCriteria,
+          onCriteriaChanged: (criteria) {
+            setState(() {
+              _filterCriteria = criteria;
+            });
+          },
+        ),
+      ),
+    );
+
+    if (result != null) {
+      setState(() {
+        _filterCriteria = result;
+      });
+    }
+  }
+
   String _getExportFormatDisplayName(String format) {
     switch (format) {
       case 'pdf':
@@ -511,8 +585,6 @@ class _ExportSettingsScreenState extends State<ExportSettingsScreen> {
         return AppLocalizations.of(context)?.translate('excel') ?? 'Excel';
       case 'csv':
         return AppLocalizations.of(context)?.translate('csv') ?? 'CSV';
-      case 'json':
-        return AppLocalizations.of(context)?.translate('json') ?? 'JSON';
       default:
         return AppLocalizations.of(context)?.translate('pdf') ?? 'PDF';
     }
@@ -577,6 +649,8 @@ class _ExportSettingsScreenState extends State<ExportSettingsScreen> {
           return await SettingsServiceForSettings.SettingsService.getRequireExportApproval();
         case 'autoExport':
           return await SettingsServiceForSettings.SettingsService.getAutoExport();
+        case 'useAdvancedFilters':
+          return defaultValue; // This is a new setting, default to false
         default:
           return defaultValue;
       }
@@ -623,6 +697,11 @@ class _ExportSettingsScreenState extends State<ExportSettingsScreen> {
           break;
         case 'autoExport':
           await SettingsServiceForSettings.SettingsService.setAutoExport(value);
+          break;
+        case 'useAdvancedFilters':
+          // Save to shared preferences or local storage
+          // For now, just print
+          print('Advanced filters setting saved: $value');
           break;
       }
     } catch (e) {

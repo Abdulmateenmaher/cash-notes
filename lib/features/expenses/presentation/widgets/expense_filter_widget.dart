@@ -1,6 +1,5 @@
 import 'package:cash_notes/core/widgets/date_picker_dialogs.dart';
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 import 'package:cash_notes/core/localization/app_localizations.dart';
 import 'package:cash_notes/core/widgets/localized_date_text.dart';
 
@@ -82,7 +81,7 @@ class _ExpenseFilterWidgetState extends State<ExpenseFilterWidget> {
               if (_customRange != null) ...[
                 const SizedBox(height: 8),
                 Container(
-                  padding: EdgeInsets.all(8),
+                  padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(
                     color: Theme.of(context).colorScheme.surface,
                     borderRadius: BorderRadius.circular(8),
@@ -92,21 +91,25 @@ class _ExpenseFilterWidgetState extends State<ExpenseFilterWidget> {
                     children: [
                       Row(
                         children: [
-                          Icon(Icons.start, size: 14, color: Colors.blue),
-                          SizedBox(width: 4),
-                          Text('From: '),
+                          const Icon(Icons.start, size: 14, color: Colors.blue),
+                          const SizedBox(width: 4),
+                          Text(AppLocalizations.of(context)
+                                  ?.translate('date_from') ??
+                              'From: '),
                           LocalizedDateText(_customRange!.start,
-                              style: TextStyle(color: Colors.blue)),
+                              style: const TextStyle(color: Colors.blue)),
                         ],
                       ),
-                      SizedBox(height: 4),
+                      const SizedBox(height: 4),
                       Row(
                         children: [
-                          Icon(Icons.edit_note, size: 14, color: Colors.green),
-                          SizedBox(width: 4),
-                          Text('To: '),
+                          const Icon(Icons.edit_note, size: 14, color: Colors.green),
+                          const SizedBox(width: 4),
+                          Text(AppLocalizations.of(context)
+                                  ?.translate('date_to') ??
+                              'To: '),
                           LocalizedDateText(_customRange!.end,
-                              style: TextStyle(color: Colors.green)),
+                              style: const TextStyle(color: Colors.green)),
                         ],
                       ),
                     ],

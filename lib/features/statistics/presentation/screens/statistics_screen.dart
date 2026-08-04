@@ -43,19 +43,19 @@ class _StatisticsScreenState extends State<StatisticsScreen>
               Tab(
                 text: AppLocalizations.of(context)?.translate('expenses') ??
                     'Expenses',
-                icon: Icon(Icons.trending_down),
+                icon: const Icon(Icons.trending_down),
               ),
               Tab(
                 text:
                     AppLocalizations.of(context)?.translate('income') ?? 'Income',
-                icon: Icon(Icons.trending_up),
+                icon: const Icon(Icons.trending_up),
               ),
             ],
           ),
           Expanded(
             child: TabBarView(
               controller: _tabController,
-              children: [ExpenseStatisticsScreen(), IncomeStatisticsScreen()],
+              children: const [ExpenseStatisticsScreen(), IncomeStatisticsScreen()],
             ),
           ),
         ],

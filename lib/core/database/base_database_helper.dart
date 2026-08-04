@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:flutter/material.dart';
 import 'package:path/path.dart';
 import 'package:sqflite/sqflite.dart';
 import 'database_version_manager.dart';
@@ -115,6 +116,66 @@ class BaseDatabaseHelper {
     await _safeAddColumn(db, 'settings', 'updated_at', 'updated_at TEXT DEFAULT CURRENT_TIMESTAMP');
   }
 
+  Future<void> _migrateToVersion9(Database db) async {
+    // Add account_types table
+    await db.execute('''CREATE TABLE IF NOT EXISTS account_types (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      name TEXT NOT NULL UNIQUE,
+      icon INTEGER NOT NULL,
+      color TEXT,
+      is_default INTEGER DEFAULT 0
+    )''');
+
+    // Insert default account types
+    final defaultAccountTypes = [
+      {'name': 'Cash', 'icon': Icons.account_balance_wallet.codePoint, 'is_default': 1},
+      {'name': 'Bank', 'icon': Icons.account_balance.codePoint, 'is_default': 1},
+      {'name': 'Savings', 'icon': Icons.savings.codePoint, 'is_default': 1},
+      {'name': 'Credit Card', 'icon': Icons.credit_card.codePoint, 'is_default': 0},
+    ];
+
+    for (var type in defaultAccountTypes) {
+      await db.insert('account_types', type);
+    }
+  }
+
+  Future<void> _migrateToVersion10(Database db) async {
+    // Add transaction_type field to account_types table
+    await _safeAddColumn(db, 'account_types', 'transaction_type', 'transaction_type TEXT NOT NULL DEFAULT \'both\'');
+    
+    // Clear existing account types and insert new static types
+    await db.delete('account_types');
+    
+    // Insert the three static account types
+    final staticAccountTypes = [
+      {
+        'name': 'Expenses',
+        'icon': Icons.money_off.codePoint,
+        'color': '#FF5722',
+        'is_default': 1,
+        'transaction_type': 'expenses  ⬆️'
+      },
+      {
+        'name': 'Incomes',
+        'icon': Icons.attach_money.codePoint,
+        'color': '#4CAF50',
+        'is_default': 1,
+        'transaction_type': 'incomes  ⬇️'
+      },
+      {
+        'name': 'Both',
+        'icon': Icons.account_balance_wallet.codePoint,
+        'color': '#2196F3',
+        'is_default': 1,
+        'transaction_type': 'both  ↕️'
+      },
+    ];
+
+    for (var type in staticAccountTypes) {
+      await db.insert('account_types', type);
+    }
+  }
+
   Future _createDB(Database db, int version) async {
     // Create all tables
     await _createAccountsTable(db);
@@ -122,6 +183,7 @@ class BaseDatabaseHelper {
     await _createExpensesTable(db);
     await _createIncomeTable(db);
     await _createSettingsTable(db);
+    await _createAccountTypesTable(db);
   }
 
   Future<void> _createAccountsTable(Database db) async {
@@ -188,6 +250,28 @@ class BaseDatabaseHelper {
     )''');
   }
 
+  Future<void> _createAccountTypesTable(Database db) async {
+    await db.execute('''CREATE TABLE account_types (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      name TEXT NOT NULL UNIQUE,
+      icon INTEGER NOT NULL,
+      color TEXT,
+      is_default INTEGER DEFAULT 0
+    )''');
+
+    // Insert default account types
+    final defaultAccountTypes = [
+      {'name': 'Cash', 'icon': Icons.account_balance_wallet.codePoint, 'is_default': 1},
+      {'name': 'Bank', 'icon': Icons.account_balance.codePoint, 'is_default': 1},
+      {'name': 'Savings', 'icon': Icons.savings.codePoint, 'is_default': 1},
+      {'name': 'Credit Card', 'icon': Icons.credit_card.codePoint, 'is_default': 0},
+    ];
+
+    for (var type in defaultAccountTypes) {
+      await db.insert('account_types', type);
+    }
+  }
+
   Future _upgradeDB(Database db, int oldVersion, int newVersion) async {
     print('Database upgrade triggered from version $oldVersion to $newVersion');
     
@@ -212,6 +296,12 @@ class BaseDatabaseHelper {
     }
     if (oldVersion < 8) {
       await _migrateToVersion8(db);
+    }
+    if (oldVersion < 9) {
+      await _migrateToVersion9(db);
+    }
+    if (oldVersion < 10) {
+      await _migrateToVersion10(db);
     }
   }
 

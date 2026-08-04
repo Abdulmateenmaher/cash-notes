@@ -22,7 +22,7 @@ class IncomeRepositoryImpl implements IncomeRepository {
               amount: income.amount,
               date: income.date,
               category: income.category,
-              accountId: income.accountId!,
+              accountId: income.accountId,
             );
       final createdId = await databaseHelper.createIncome(incomeModel);
       return Right(createdId);
@@ -64,7 +64,7 @@ class IncomeRepositoryImpl implements IncomeRepository {
               amount: income.amount,
               date: income.date,
               category: income.category,
-              accountId: income.accountId!,
+              accountId: income.accountId,
             );
       final updated = await databaseHelper.updateIncome(incomeModel);
       return Right(updated);

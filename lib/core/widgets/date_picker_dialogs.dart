@@ -188,7 +188,14 @@ Future<DateTime?> showShamsiDatePickerDialog(
       initialDay: shamsiDate.day,
       language: language,
     ),
-  );
+  ).then((result) {
+    // Ensure we return a proper DateTime object
+    if (result != null) {
+      // Return the date without timezone conversion to preserve the intended date
+      return DateTime(result.year, result.month, result.day);
+    }
+    return null;
+  });
 }
 
 /// Adaptive date range picker dialog

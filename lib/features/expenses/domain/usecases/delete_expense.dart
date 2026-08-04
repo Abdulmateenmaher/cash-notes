@@ -1,4 +1,3 @@
-import 'package:cash_notes/features/expenses/domain/entities/expense.dart';
 import 'package:cash_notes/features/expenses/domain/repositories/expense_repository.dart';
 
 class DeleteExpense {

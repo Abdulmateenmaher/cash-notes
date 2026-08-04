@@ -2,7 +2,6 @@
 
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../constants/calendars.dart';
-import '../../database/settings_database_helper.dart';
 import '../../database/database_manager.dart';
 import 'settings_event.dart';
 import 'settings_state.dart';

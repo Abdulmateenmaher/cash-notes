@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:cash_notes/core/services/settings_service.dart';
 import 'package:cash_notes/core/constants/currencies.dart';
 import 'package:cash_notes/core/widgets/localized_date_text.dart';
+import 'package:cash_notes/core/widgets/enhanced_3d_components.dart';
+import 'package:cash_notes/core/theme/app_theme.dart';
 
 class ExpenseListItem extends StatefulWidget {
   final Expense expense;
@@ -22,13 +24,44 @@ class ExpenseListItem extends StatefulWidget {
   State<ExpenseListItem> createState() => _ExpenseListItemState();
 }
 
-class _ExpenseListItemState extends State<ExpenseListItem> {
+class _ExpenseListItemState extends State<ExpenseListItem>
+    with SingleTickerProviderStateMixin {
   String _selectedCurrency = 'AFN';
+  late AnimationController _animationController;
+  late Animation<double> _slideAnimation;
+  late Animation<double> _fadeAnimation;
 
   @override
   void initState() {
     super.initState();
     _loadSettings();
+    _animationController = AnimationController(
+      duration: const Duration(milliseconds: 300),
+      vsync: this,
+    );
+    _slideAnimation = Tween<double>(
+      begin: 20.0,
+      end: 0.0,
+    ).animate(CurvedAnimation(
+      parent: _animationController,
+      curve: Curves.easeOutCubic,
+    ));
+    _fadeAnimation = Tween<double>(
+      begin: 0.0,
+      end: 1.0,
+    ).animate(CurvedAnimation(
+      parent: _animationController,
+      curve: Curves.easeOut,
+    ));
+    
+    // Start animation
+    _animationController.forward();
+  }
+
+  @override
+  void dispose() {
+    _animationController.dispose();
+    super.dispose();
   }
 
   // Added robust error handling to ensure the widget doesn't fail
@@ -56,107 +89,163 @@ class _ExpenseListItemState extends State<ExpenseListItem> {
     
     // Define the expense color (red) and visual constants
     const expenseColor = Color.fromARGB(255, 239, 83, 80); 
-    const double borderRadius = 12.0; 
+    const double borderRadius = 16.0; 
     
     // Determine dynamic properties based on selection mode
     final isSelected = widget.isSelected && widget.isSelectionMode;
 
-    return Card(
-      elevation: 0, // Flat design
-      // Margin matching the requested design
-      margin: const EdgeInsets.symmetric(vertical: 2, horizontal: 2),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(borderRadius),
-        side: BorderSide(
-          // Dynamic border color based on selection
-          color: isSelected
-              ? expenseColor.withOpacity(0.8) // High visibility border when selected
-              : theme.dividerColor.withOpacity(0.2), // Subtle border when not selected
-          width: isSelected ? 1.5 : 1.0,
-        ),
-      ),
-      // Dynamic background color based on selection
-      color: isSelected
-          ? expenseColor.withOpacity(0.1) // Light red background when selected
-          : theme.cardColor, // Use theme's card color when not selected
-      child: ListTile(
-        onTap: widget.onTap,
-        // Set content padding to be consistent with a typical card list item
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 1),
-        
-        // --- LEADING: Checkbox or Icon Badge ---
-        leading: widget.isSelectionMode
-            ? Checkbox(
-                value: widget.isSelected,
-                onChanged: (_) => widget.onTap(),
-                activeColor: expenseColor, // Use expense color for the checkmark
-              )
-            : Container(
-                padding: const EdgeInsets.all(10),
+    return AnimatedBuilder(
+      animation: _animationController,
+      builder: (context, child) {
+        return Transform.translate(
+          offset: Offset(0, _slideAnimation.value),
+          child: Opacity(
+            opacity: _fadeAnimation.value,
+            child: Enhanced3DListItem(
+              enable3DEffects: true,
+              onTap: widget.onTap,
+              leading: widget.isSelectionMode
+                  ? Checkbox(
+                      value: widget.isSelected,
+                      onChanged: (_) => widget.onTap(),
+                      activeColor: expenseColor,
+                    )
+                  : Container(
+                      padding: const EdgeInsets.all(6),
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                          colors: [
+                            expenseColor.withOpacity(0.2),
+                            expenseColor.withOpacity(0.1),
+                          ],
+                        ),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: expenseColor.withOpacity(0.3),
+                          width: 1,
+                        ),
+                        boxShadow: [
+                          BoxShadow(
+                            color: expenseColor.withOpacity(0.15),
+                            blurRadius: 4,
+                            offset: const Offset(0, 1),
+                          ),
+                        ],
+                      ),
+                      child: const Icon(
+                        Icons.trending_down_rounded,
+                        color: expenseColor,
+                        size: 22,
+                      ),
+                    ),
+              title: Text(
+                widget.expense.title,
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w700,
+                  color: colorScheme.onSurface,
+                  letterSpacing: 0.2,
+                ),
+              ),
+              subtitle: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const SizedBox(height: 4),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                    decoration: BoxDecoration(
+                      color: colorScheme.primaryContainer.withOpacity(0.6),
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(
+                        color: colorScheme.primary.withOpacity(0.2),
+                        width: 0.5,
+                      ),
+                    ),
+                    child: Text(
+                      widget.expense.category,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: colorScheme.primary,
+                        fontWeight: FontWeight.w600,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Row(
+                    children: [LocalizedDateText(
+                          widget.expense.date,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: colorScheme.outline,
+                            fontSize: 12,
+                          ),
+                        ),
+                      
+                    ],
+                  ),
+                ],
+              ),
+              trailing: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
                 decoration: BoxDecoration(
-                  // Badge color based on a light expense tint
-                  color: expenseColor.withOpacity(0.15), 
-                  borderRadius: BorderRadius.circular(10),
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [
+                      expenseColor.withOpacity(0.15),
+                      expenseColor.withOpacity(0.05),
+                    ],
+                  ),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color: expenseColor.withOpacity(0.3),
+                    width: 1,
+                  ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: expenseColor.withOpacity(0.1),
+                      blurRadius: 3,
+                      offset: const Offset(0, 1),
+                    ),
+                  ],
                 ),
-                child: const Icon(
-                  Icons.trending_down_rounded, // Expense Icon
-                  color: expenseColor, // Expense Color
-                  size: 24,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text(
+                      '-${Currencies.symbols[_selectedCurrency] ?? '\$'}${widget.expense.amount.toStringAsFixed(2)}',
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                        color: expenseColor,
+                        letterSpacing: 0.3,
+                      ),
+                    ),
+                    if (isSelected) ...[
+                      const SizedBox(height: 3),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: expenseColor.withOpacity(0.2),
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                        child: Text(
+                          'Selected',
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: expenseColor,
+                            fontWeight: FontWeight.w600,
+                            fontSize: 10,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
                 ),
               ),
-        
-        // --- TITLE: Expense Title ---
-        title: Text(
-          widget.expense.title,
-          style: theme.textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.w600, // Bolder title
-                color: colorScheme.onSurface,
-              ),
-        ),
-        
-        // --- SUBTITLE: Category and Date ---
-        subtitle: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const SizedBox(height: 4),
-            // Category text style
-            Text(
-              widget.expense.category,
-              style: theme.textTheme.bodySmall?.copyWith(
-                    color: colorScheme.primary, 
-                    fontWeight: FontWeight.w500,
-                  ),
             ),
-            const SizedBox(height: 2),
-            // Date text style
-            LocalizedDateText(
-              widget.expense.date,
-              style: theme.textTheme.bodySmall?.copyWith(
-                    color: colorScheme.outline, 
-                  ),
-            ),
-          ],
-        ),
-        
-        // --- TRAILING: Amount Pill ---
-        trailing: Container(
-          padding:
-              const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-          decoration: BoxDecoration(
-            // Pill background color (light expense)
-            color: expenseColor.withOpacity(0.1), 
-            borderRadius: BorderRadius.circular(12),
           ),
-          child: Text(
-            // Display currency symbol and amount
-            '-${Currencies.symbols[_selectedCurrency] ?? '\$'}${widget.expense.amount.toStringAsFixed(2)}',
-            style: theme.textTheme.titleSmall?.copyWith(
-                  fontWeight: FontWeight.bold,
-                  color: expenseColor, // Pill text color (expense color)
-                ),
-          ),
-        ),
-      ),
+        );
+      },
     );
   }
 }

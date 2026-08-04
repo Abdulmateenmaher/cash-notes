@@ -198,7 +198,7 @@ class _AddEditCategoriesScreenState extends State<AddEditCategoriesScreen> {
                 ),
                 validator: (value) {
                   if (value == null || value.isEmpty) {
-                    return '${AppLocalizations.of(context)?.translate('please_enter') ?? 'Please enter'} ${AppLocalizations.of(context)?.translate('name')?.toLowerCase() ?? 'name'}';
+                    return '${AppLocalizations.of(context)?.translate('please_enter') ?? 'Please enter'} ${AppLocalizations.of(context)?.translate('name').toLowerCase() ?? 'name'}';
                   }
                   return null;
                 },

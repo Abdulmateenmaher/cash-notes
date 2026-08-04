@@ -5,11 +5,13 @@ import 'package:cash_notes/core/services/enterprise_security_service.dart';
 class PINLockScreen extends StatefulWidget {
   final Function(bool) onAuthenticationResult;
   final bool isNewPIN;
+  final Function(String)? onPinValidated;
 
   const PINLockScreen({
     super.key,
     required this.onAuthenticationResult,
     this.isNewPIN = false,
+    this.onPinValidated,
   });
 
   @override
@@ -73,15 +75,21 @@ class _PINLockScreenState extends State<PINLockScreen> {
     });
   }
 
-  void _confirmNewPIN() {
+void _confirmNewPIN() {
     if (_enteredPIN == _confirmPIN) {
+      // Validate PIN if callback is provided
+      if (widget.onPinValidated != null && !widget.onPinValidated!(_enteredPIN)) {
+        _showError('PIN must be between 4 and 20 characters long.');
+        return;
+      }
+
       // Save the PIN
       EnterpriseSecurityService().savePIN(_enteredPIN).then((_) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text(
-                AppLocalizations.of(context)?.translate('pin_set_success') ?? 
+                AppLocalizations.of(context)?.translate('pin_set_success') ??
                 'PIN set successfully'
               ),
             ),
@@ -91,7 +99,7 @@ class _PINLockScreenState extends State<PINLockScreen> {
       });
     } else {
       _showError(
-        AppLocalizations.of(context)?.translate('pins_dont_match') ?? 
+        AppLocalizations.of(context)?.translate('pins_dont_match') ??
         'PINs don\'t match'
       );
     }

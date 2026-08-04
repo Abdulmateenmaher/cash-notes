@@ -1,6 +1,5 @@
 import 'package:sqflite/sqflite.dart';
 import '../constants/calendars.dart';
-import '../enums/calendar_type.dart';
 import '../utils/date_converter.dart';
 
 /// Example helper class showing how to handle dates in database operations

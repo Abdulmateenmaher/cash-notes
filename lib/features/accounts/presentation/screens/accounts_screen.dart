@@ -1,15 +1,15 @@
 import 'package:cash_notes/core/database/database_manager.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:cash_notes/core/database/database_helper.dart';
 import 'package:cash_notes/core/localization/app_localizations.dart';
 import 'package:cash_notes/core/services/settings_service.dart';
 import 'package:cash_notes/core/widgets/custom_app_bar.dart';
 import 'package:cash_notes/core/constants/currencies.dart';
 import 'package:cash_notes/core/widgets/localized_date_text.dart';
 import 'package:cash_notes/core/widgets/date_picker_dialogs.dart';
+import 'package:cash_notes/core/widgets/summary_card.dart';
+import 'package:cash_notes/core/widgets/enhanced_3d_components.dart';
 import 'account_detail_screen.dart';
-
 class AccountsScreen extends StatefulWidget {
   final ScrollController? scrollController;
   const AccountsScreen({super.key, this.scrollController});
@@ -23,8 +23,13 @@ class _AccountsScreenState extends State<AccountsScreen> {
   List<Map<String, dynamic>> _accounts = [];
   Map<int, double> _debitedAmounts = {};
   Map<int, double> _incomeAmounts = {};
-  Set<int> _selectedItems = {};
+  final Set<int> _selectedItems = {};
   bool _isSelectionMode = false;
+
+// Filter states - reusing _selectedAccountType for account selection
+  String? _selectedAccountType;
+  String? _selectedCurrencyFilter;
+  DateTimeRange? _dateRange;
 
   @override
   void initState() {
@@ -53,6 +58,40 @@ class _AccountsScreenState extends State<AccountsScreen> {
       _debitedAmounts = debitedAmounts;
       _incomeAmounts = incomeAmounts;
     });
+  }
+
+  List<Map<String, dynamic>> get _filteredAccounts {
+    return _accounts.where((account) {
+      // Account filter - filter by specific account selection
+      if (_selectedAccountType != null && account['id'].toString() != _selectedAccountType) {
+        return false;
+      }
+      
+      // Currency filter
+      if (_selectedCurrencyFilter != null && account['currency'] != _selectedCurrencyFilter) {
+        return false;
+      }
+      
+      // Date range filter
+      if (_dateRange != null) {
+        final startDate = account['start_date'] != null ? DateTime.parse(account['start_date']) : null;
+        final endDate = account['end_date'] != null ? DateTime.parse(account['end_date']) : null;
+        
+        // If account has no date range, include it
+        if (startDate == null && endDate == null) return true;
+        
+        // Check if account date range overlaps with filter date range
+        final filterStart = _dateRange!.start;
+        final filterEnd = _dateRange!.end;
+        
+        if (startDate != null && startDate.isAfter(filterEnd)) return false;
+        if (endDate != null && endDate.isBefore(filterStart)) return false;
+        
+        return true;
+      }
+      
+      return true;
+    }).toList();
   }
 
   void _showMultiDeleteDialog() async {
@@ -115,11 +154,28 @@ class _AccountsScreenState extends State<AccountsScreen> {
     });
   }
 
+  void _selectAllItems() {
+    final allItemsSelected = _selectedItems.length == _filteredAccounts.length;
+    
+    setState(() {
+      if (allItemsSelected) {
+        // Deselect all
+        _selectedItems.clear();
+      } else {
+        // Select all
+        _selectedItems.clear();
+        for (var account in _filteredAccounts) {
+          _selectedItems.add(account['id']);
+        }
+      }
+    });
+  }
+
   void _showEditAccountDialog(Map<String, dynamic> account) async {
     final nameController = TextEditingController(text: account['name']);
     final balanceController =
         TextEditingController(text: account['balance'].toString());
-    String selectedType = account['type'] ?? 'Cash';
+    String selectedType = account['type'] ?? 'Both';
     String selectedCurrency = account['currency'] ?? 'AFN';
     DateTime? startDate = account['start_date'] != null ? DateTime.parse(account['start_date']) : null;
     DateTime? endDate = account['end_date'] != null ? DateTime.parse(account['end_date']) : null;
@@ -156,7 +212,49 @@ class _AccountsScreenState extends State<AccountsScreen> {
                 ),
                 const SizedBox(height: 16),
                 DropdownButtonFormField<String>(
-                  value: selectedCurrency,
+                  value: selectedType,
+                  decoration: const InputDecoration(
+                    labelText: 'Account Type',
+                    border: OutlineInputBorder(),
+                  ),
+                  items: [
+                    DropdownMenuItem<String>(
+                      value: 'Expenses',
+                      child: Row(
+                        children: [
+                          Icon(Icons.money_off, color: Color(0xFFFF5722)),
+                          const SizedBox(width: 8),
+                          Text('Expenses'),
+                        ],
+                      ),
+                    ),
+                    DropdownMenuItem<String>(
+                      value: 'Incomes',
+                      child: Row(
+                        children: [
+                          Icon(Icons.attach_money, color: Color(0xFF4CAF50)),
+                          const SizedBox(width: 8),
+                          Text('Incomes'),
+                        ],
+                      ),
+                    ),
+                    DropdownMenuItem<String>(
+                      value: 'Both',
+                      child: Row(
+                        children: [
+                          Icon(Icons.account_balance_wallet, color: Color(0xFF2196F3)),
+                          const SizedBox(width: 8),
+                          Text('Both'),
+                        ],
+                      ),
+                    ),
+                  ],
+                  onChanged: (value) =>
+                      setDialogState(() => selectedType = value!),
+                ),
+                const SizedBox(height: 16),
+                DropdownButtonFormField<String>(
+                  initialValue: selectedCurrency,
                   decoration: InputDecoration(
                     labelText:
                         AppLocalizations.of(context)?.translate('currency') ??
@@ -175,11 +273,11 @@ class _AccountsScreenState extends State<AccountsScreen> {
                 ),
                 const SizedBox(height: 16),
                 ListTile(
-                  title: Text('Start Date'),
+                  title: const Text('Start Date'),
                   subtitle: startDate != null
                       ? LocalizedDateText(startDate!)
-                      : Text('Not set'),
-                  trailing: Icon(Icons.calendar_today),
+                      : const Text('Not set'),
+                  trailing: const Icon(Icons.calendar_today),
                   onTap: () async {
                     final pickedDate = await showShamsiDatePickerDialog(
                       context,
@@ -197,11 +295,11 @@ class _AccountsScreenState extends State<AccountsScreen> {
                   },
                 ),
                 ListTile(
-                  title: Text('End Date'),
+                  title: const Text('End Date'),
                   subtitle: endDate != null
                       ? LocalizedDateText(endDate!)
-                      : Text('Not set'),
-                  trailing: Icon(Icons.calendar_today),
+                      : const Text('Not set'),
+                  trailing: const Icon(Icons.calendar_today),
                   onTap: () async {
                     final firstDate = startDate ?? DateTime(2020);
                     final pickedDate = await showShamsiDatePickerDialog(
@@ -210,7 +308,12 @@ class _AccountsScreenState extends State<AccountsScreen> {
                       language: Localizations.localeOf(context).languageCode,
                     );
                     if (pickedDate != null) {
-                      setDialogState(() => endDate = pickedDate);
+                      setDialogState(() {
+                        endDate = pickedDate;
+                        if (startDate != null && pickedDate.isBefore(startDate!)) {
+                          startDate = pickedDate;
+                        }
+                      });
                     }
                   },
                 ),
@@ -247,10 +350,39 @@ class _AccountsScreenState extends State<AccountsScreen> {
     );
   }
 
+  void _showDeleteAccountDialog(Map<String, dynamic> account) async {
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(AppLocalizations.of(context)?.translate('delete_account') ??
+            'Delete Account'),
+        content: Text(AppLocalizations.of(context)?.translate('delete_account_confirm') ??
+            'Are you sure you want to delete this account?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: Text(AppLocalizations.of(context)?.translate('cancel') ?? 'Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(
+              AppLocalizations.of(context)?.translate('delete') ?? 'Delete',
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
+          ),
+        ],
+      ),
+    );
+    if (confirm == true) {
+      await DatabaseManager().accountsDatabaseHelper.deleteAccount(account['id']);
+      _loadData();
+    }
+  }
+
   void _showAddAccountDialog() async {
     final nameController = TextEditingController();
     final balanceController = TextEditingController();
-    String selectedType = 'Cash';
+    String selectedType = 'Both';
     String selectedCurrency = 'AFN';
     DateTime? startDate;
     DateTime? endDate;
@@ -287,7 +419,49 @@ class _AccountsScreenState extends State<AccountsScreen> {
                 ),
                 const SizedBox(height: 16),
                 DropdownButtonFormField<String>(
-                  value: selectedCurrency,
+                  value: selectedType,
+                  decoration: InputDecoration(
+                    labelText: 'Account Type',
+                    border: const OutlineInputBorder(),
+                  ),
+                  items: [
+                    DropdownMenuItem<String>(
+                      value: 'Expenses',
+                      child: Row(
+                        children: [
+                          Icon(Icons.money_off, color: Color(0xFFFF5722)),
+                          const SizedBox(width: 8),
+                          Text('Expenses'),
+                        ],
+                      ),
+                    ),
+                    DropdownMenuItem<String>(
+                      value: 'Incomes',
+                      child: Row(
+                        children: [
+                          Icon(Icons.attach_money, color: Color(0xFF4CAF50)),
+                          const SizedBox(width: 8),
+                          Text('Incomes'),
+                        ],
+                      ),
+                    ),
+                    DropdownMenuItem<String>(
+                      value: 'Both',
+                      child: Row(
+                        children: [
+                          Icon(Icons.account_balance_wallet, color: Color(0xFF2196F3)),
+                          const SizedBox(width: 8),
+                          Text('Both'),
+                        ],
+                      ),
+                    ),
+                  ],
+                  onChanged: (value) =>
+                      setDialogState(() => selectedType = value!),
+                ),
+                const SizedBox(height: 16),
+                DropdownButtonFormField<String>(
+                  initialValue: selectedCurrency,
                   decoration: InputDecoration(
                     labelText:
                         AppLocalizations.of(context)?.translate('currency') ??
@@ -306,15 +480,15 @@ class _AccountsScreenState extends State<AccountsScreen> {
                 ),
                 const SizedBox(height: 16),
                 ListTile(
-                  title: Text('Start Date'),
+                  title: const Text('Start Date'),
                   subtitle: startDate != null
                       ? LocalizedDateText(startDate!)
-                      : Text('Not set'),
-                  trailing: Icon(Icons.calendar_today),
+                      : const Text('Not set'),
+                  trailing: const Icon(Icons.calendar_today),
                   onTap: () async {
                     final pickedDate = await showShamsiDatePickerDialog(
                       context,
-                      initialDate: DateTime.now(),
+                      initialDate: startDate ?? DateTime.now(),
                       language: Localizations.localeOf(context).languageCode,
                     );
                     if (pickedDate != null) {
@@ -328,11 +502,11 @@ class _AccountsScreenState extends State<AccountsScreen> {
                   },
                 ),
                 ListTile(
-                  title: Text('End Date'),
+                  title: const Text('End Date'),
                   subtitle: endDate != null
                       ? LocalizedDateText(endDate!)
-                      : Text('Not set'),
-                  trailing: Icon(Icons.calendar_today),
+                      : const Text('Not set'),
+                  trailing: const Icon(Icons.calendar_today),
                   onTap: () async {
                     final firstDate = startDate ?? DateTime(2020);
                     final pickedDate = await showShamsiDatePickerDialog(
@@ -378,69 +552,237 @@ class _AccountsScreenState extends State<AccountsScreen> {
     );
   }
 
+  Future<void> _selectDateRange() async {
+    final picked = await showAdaptiveDateRangePicker(
+      context,
+      initialRange: _dateRange,
+      firstDate: DateTime(2020),
+      lastDate: DateTime.now().add(const Duration(days: 365)),
+    );
+    if (picked != null) {
+      setState(() => _dateRange = picked);
+    }
+  }
+
   Widget _buildSummaryWidget() {
+    final filteredAccounts = _filteredAccounts;
+    final totalBalance = filteredAccounts.fold<double>(0.0, (sum, acc) => sum + (acc['balance'] ?? 0.0));
+    final totalDebited = filteredAccounts.where((acc) => _debitedAmounts.containsKey(acc['id']))
+        .fold<double>(0.0, (sum, acc) => sum + (_debitedAmounts[acc['id']] ?? 0.0));
+    final currentBalance = totalBalance - totalDebited;
+
+    return SummaryCard(
+      items: [
+        SummaryItem(
+          label: AppLocalizations.of(context)?.translate('initial_balance') ?? 'Initial Balance',
+          value: '${Currencies.symbols[_selectedCurrency]}${totalBalance.toStringAsFixed(2)}',
+          valueColor: Theme.of(context).colorScheme.onSurface,
+        ),
+        SummaryItem(
+          label: AppLocalizations.of(context)?.translate('total_expenses') ?? 'Total Debited',
+          value: '${Currencies.symbols[_selectedCurrency]}${totalDebited.toStringAsFixed(2)}',
+          valueColor: Theme.of(context).colorScheme.error,
+        ),
+        SummaryItem(
+          label: AppLocalizations.of(context)?.translate('current_balance') ?? 'Current Balance',
+          value: '${Currencies.symbols[_selectedCurrency]}${currentBalance.toStringAsFixed(2)}',
+          valueColor: Theme.of(context).colorScheme.tertiary,
+        ),
+      ],
+    );
+  }
+
+  Widget _buildFilterContent() {
     return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.2),
-        borderRadius: BorderRadius.circular(12),
-      ),
+      padding: const EdgeInsets.all(8),
       child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceAround,
         children: [
-          Column(
-            children: [
-              Text(
-                  AppLocalizations.of(context)?.translate('total_expenses') ??
-                      'Total Expenses',
-                  style: TextStyle(color: Colors.white70, fontSize: 12)),
-              Text(
-                  '${Currencies.symbols[_selectedCurrency]}${_accounts.fold<double>(0.0, (sum, acc) => sum + (acc['balance'] ?? 0.0)).toStringAsFixed(2)}',
-                  style: TextStyle(
-                      color: Colors.white, fontWeight: FontWeight.bold)),
-            ],
+          Expanded(
+            flex: 1,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              constraints: const BoxConstraints(minWidth: 140),
+              child: DropdownButtonFormField<String>(
+                value: _selectedAccountType, // Reusing this variable for account selection
+                decoration: InputDecoration(
+                  labelText: AppLocalizations.of(context)?.translate('account') ?? 'Account',
+                  prefixIcon: Icon(Icons.account_balance_wallet, size: 16, color: Theme.of(context).colorScheme.primary),
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
+                  isDense: true,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(10),
+                    borderSide: BorderSide(color: Theme.of(context).dividerColor.withOpacity(0.3), width: 0.5),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(10),
+                    borderSide: BorderSide(color: Theme.of(context).dividerColor.withOpacity(0.3), width: 0.5),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(10),
+                    borderSide: BorderSide(color: Theme.of(context).colorScheme.primary, width: 1.5),
+                  ),
+                  labelStyle: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant),
+                ),
+                dropdownColor: Theme.of(context).scaffoldBackgroundColor,
+                iconEnabledColor: Theme.of(context).colorScheme.primary,
+                style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontSize: 11),
+                isExpanded: true,
+                items: [
+                  DropdownMenuItem(
+                    value: null,
+                    child: Text(
+                      AppLocalizations.of(context)?.translate('all_accounts') ?? 'All Accounts',
+                      style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurface),
+                    ),
+                  ),
+                  ..._accounts.map((account) => DropdownMenuItem(
+                    value: account['id'].toString(),
+                    child: Text(
+                      account['name'],
+                      style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurface),
+                    ),
+                  )),
+                ],
+                onChanged: (value) {
+                  setState(() => _selectedAccountType = value); // Reusing the variable
+                },
+              ),
+            ),
           ),
-          Column(
-            children: [
-              Text(
-                  AppLocalizations.of(context)?.translate('total_debited') ??
-                      'Total Debited',
-                  style: TextStyle(color: Colors.white70, fontSize: 12)),
-              Text(
-                  '${Currencies.symbols[_selectedCurrency]}${_debitedAmounts.values.fold<double>(0.0, (sum, amount) => sum + amount).toStringAsFixed(2)}',
-                  style: TextStyle(
-                      color: Colors.red.shade200, fontWeight: FontWeight.bold)),
-            ],
+          const SizedBox(width: 8),
+          Expanded(
+            flex: 1,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 2),
+              constraints: const BoxConstraints(minWidth: 140),
+              child: DropdownButtonFormField<String>(
+                value: _selectedCurrencyFilter,
+                decoration: InputDecoration(
+                  labelText: AppLocalizations.of(context)?.translate('currency') ?? 'Currency',
+                  prefixIcon: Icon(Icons.currency_exchange, size: 16, color: Theme.of(context).colorScheme.primary),
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
+                  isDense: true,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(10),
+                    borderSide: BorderSide(color: Theme.of(context).dividerColor.withOpacity(0.3), width: 0.5),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(10),
+                    borderSide: BorderSide(color: Theme.of(context).dividerColor.withOpacity(0.3), width: 0.5),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(10),
+                    borderSide: BorderSide(color: Theme.of(context).colorScheme.primary, width: 1.5),
+                  ),
+                  labelStyle: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant),
+                ),
+                dropdownColor: Theme.of(context).scaffoldBackgroundColor,
+                iconEnabledColor: Theme.of(context).colorScheme.primary,
+                style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontSize: 11),
+                isExpanded: true,
+                items: [
+                  DropdownMenuItem(
+                    value: null,
+                    child: Text(
+                      AppLocalizations.of(context)?.translate('all_currencies') ?? 'All Currencies',
+                      style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurface),
+                    ),
+                  ),
+                  ...Currencies.currencies.entries.map((entry) => DropdownMenuItem(
+                    value: entry.key,
+                    child: Text(
+                      '${entry.value} (${Currencies.symbols[entry.key]})',
+                      style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurface),
+                    ),
+                  )),
+                ],
+                onChanged: (value) {
+                  setState(() => _selectedCurrencyFilter = value);
+                },
+              ),
+            ),
           ),
-          Column(
-            children: [
-              Text(
-                  AppLocalizations.of(context)?.translate('initial_balance') ??
-                      'Current Balance',
-                  style: TextStyle(color: Colors.white70, fontSize: 12)),
-              Text(
-                  '${Currencies.symbols[_selectedCurrency]}${(_accounts.fold<double>(0.0, (sum, acc) => sum + (acc['balance'] ?? 0.0)) - _debitedAmounts.values.fold<double>(0.0, (sum, amount) => sum + amount)).toStringAsFixed(2)}',
-                  style: TextStyle(
-                      color: Colors.green.shade200,
-                      fontWeight: FontWeight.bold)),
-            ],
-          ),
+          if (_dateRange != null) ...[
+            const SizedBox(width: 4),
+            Enhanced3DButton(
+              onPressed: () {
+                setState(() {
+                  _dateRange = null;
+                });
+              },
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Theme.of(context).colorScheme.errorContainer,
+                foregroundColor: Theme.of(context).colorScheme.onErrorContainer,
+                padding: const EdgeInsets.all(8),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              ),
+              child: Icon(Icons.clear, size: 14, color: Theme.of(context).colorScheme.onErrorContainer),
+            ),
+          ] else ...[
+            const SizedBox(width: 4),
+            Enhanced3DButton(
+              onPressed: _selectDateRange,
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Theme.of(context).colorScheme.primaryContainer,
+                foregroundColor: Theme.of(context).colorScheme.onPrimaryContainer,
+                padding: const EdgeInsets.all(8),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              ),
+              child: Icon(Icons.date_range, size: 14, color: Theme.of(context).colorScheme.onPrimaryContainer),
+            ),
+          ],
         ],
       ),
     );
   }
 
+  Widget _buildAccountInfoRow(String label, String value, Color valueColor) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Text(
+          label,
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+            fontSize: 12,
+          ),
+        ),
+        Text(
+          value,
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+            color: valueColor,
+            fontWeight: FontWeight.w600,
+            fontSize: 12,
+          ),
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final filteredAccounts = _filteredAccounts;
+    
     return Scaffold(
-      appBar: _isSelectionMode
+      appBar: (_isSelectionMode
           ? AppBar(
-              title: Text('${_selectedItems.length} selected'),
+              title: Text('${_selectedItems.length} ${AppLocalizations.of(context)?.translate('selected') ?? 'selected'}'),
               leading: IconButton(
                 icon: const Icon(Icons.close),
                 onPressed: _exitSelectionMode,
               ),
               actions: [
+                IconButton(
+                  icon: Icon(
+                    _selectedItems.length == _filteredAccounts.length && _filteredAccounts.isNotEmpty
+                        ? Icons.deselect
+                        : Icons.select_all,
+                  ),
+                  onPressed: _selectAllItems,
+                  tooltip: _selectedItems.length == _filteredAccounts.length && _filteredAccounts.isNotEmpty
+                      ? 'Deselect All'
+                      : 'Select All',
+                ),
                 IconButton(
                   icon: const Icon(Icons.delete),
                   onPressed:
@@ -448,17 +790,47 @@ class _AccountsScreenState extends State<AccountsScreen> {
                 ),
               ],
             )
-          : CustomAppBar(
-              title: AppLocalizations.of(context)?.translate('accounts') ??
-                  'Accounts',
-              summaryWidget: _buildSummaryWidget(),
-            ),
+          : PreferredSize(
+              preferredSize: const Size.fromHeight(kToolbarHeight + 160),
+              child: Transform.translate(
+                offset: const Offset(0, -10),
+                child: CustomAppBar(
+                  title: AppLocalizations.of(context)?.translate('accounts') ??
+                      'Accounts',
+                  actions: [],
+                  summaryWidget: ConstrainedBox(
+                    constraints: const BoxConstraints(
+                      maxHeight: 150,
+                      minHeight: 100,
+                    ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Flexible(
+                          child: _buildSummaryWidget(),
+                        ),
+                        const SizedBox(height: 6),
+                        Container(
+                          height: 1,
+                          margin: const EdgeInsets.symmetric(horizontal: 16),
+                          color: Colors.grey.withOpacity(0.3),
+                        ),
+                        const SizedBox(height: 6),
+                        Flexible(
+                          child: _buildFilterContent(),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            )) as PreferredSizeWidget?,
       body: ListView.builder(
         controller: widget.scrollController,
         padding: const EdgeInsets.all(16),
-        itemCount: _accounts.length,
+        itemCount: filteredAccounts.length,
         itemBuilder: (context, index) {
-          final account = _accounts[index];
+          final account = filteredAccounts[index];
           final debitedAmount = _debitedAmounts[account['id']] ?? 0.0;
           final incomeAmount = _incomeAmounts[account['id']] ?? 0.0;
           final initialBalance = account['balance'] ?? 0.0;
@@ -471,130 +843,97 @@ class _AccountsScreenState extends State<AccountsScreen> {
                 _startSelectionMode(account['id']);
               }
             },
-            onTap: () {
-              if (_isSelectionMode) {
-                _toggleSelection(account['id']);
-              } else {
-                Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (context) => AccountDetailScreen(account: account),
-                  ),
-                );
-              }
-            },
-            child: Container(
-              decoration: isSelected
-                  ? BoxDecoration(
-                      color:
-                          Theme.of(context).primaryColor.withValues(alpha: 0.1),
-                      borderRadius: BorderRadius.circular(8),
+            child: Enhanced3DListItem(
+              enable3DEffects: true,
+              onTap: () {
+                if (_isSelectionMode) {
+                  _toggleSelection(account['id']);
+                } else {
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (context) => AccountDetailScreen(account: account),
+                    ),
+                  );
+                }
+              },
+              leading: _isSelectionMode
+                  ? Checkbox(
+                      value: isSelected,
+                      onChanged: (_) => _toggleSelection(account['id']),
+                      activeColor: Theme.of(context).colorScheme.primary,
                     )
-                  : null,
-              child: Card(
-                margin: const EdgeInsets.only(bottom: 8),
-                child: ListTile(
-                  leading: _isSelectionMode
-                      ? Checkbox(
-                          value: isSelected,
-                          onChanged: (_) => _toggleSelection(account['id']),
-                        )
-                      : CircleAvatar(
-                          backgroundColor:
-                              Theme.of(context).colorScheme.primaryContainer,
-                          child: Icon(
-                            account['type'] == 'Cash'
-                                ? Icons.account_balance_wallet
-                                : account['type'] == 'Bank'
-                                    ? Icons.account_balance
-                                    : Icons.savings,
-                            color: Theme.of(context)
-                                .colorScheme
-                                .onPrimaryContainer,
-                          ),
-                        ),
-                  title: Text(account['name']),
-                  subtitle: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                          '${AppLocalizations.of(context)?.translate('current_balance') ?? 'Current Balance'}: ${Currencies.symbols[account['currency']]}${currentBalance.toStringAsFixed(2)}'),
-                      Text(
-                          '${AppLocalizations.of(context)?.translate('income') ?? 'Income'}: ${Currencies.symbols[account['currency']]}${incomeAmount.toStringAsFixed(2)}'),
-                      Text(
-                          '${AppLocalizations.of(context)?.translate('expenses') ?? 'Expenses'}: ${Currencies.symbols[account['currency']]}${debitedAmount.toStringAsFixed(2)}'),
-                    ],
-                  ),
-                  trailing: _isSelectionMode
-                      ? null
-                      : PopupMenuButton(
-                          itemBuilder: (context) => [
-                            PopupMenuItem(
-                              value: 'edit',
-                              child: Row(
-                                children: [
-                                  const Icon(Icons.edit),
-                                  const SizedBox(width: 8),
-                                  Text(AppLocalizations.of(context)
-                                          ?.translate('edit') ??
-                                      'Edit'),
-                                ],
-                              ),
-                            ),
-                            PopupMenuItem(
-                              value: 'delete',
-                              child: Row(
-                                children: [
-                                  const Icon(Icons.delete, color: Colors.red),
-                                  const SizedBox(width: 8),
-                                  Text(AppLocalizations.of(context)
-                                          ?.translate('delete') ??
-                                      'Delete'),
-                                ],
-                              ),
-                            ),
+                  : Container(
+                      padding: const EdgeInsets.all(4),
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                          colors: [
+                            Theme.of(context).colorScheme.primary.withOpacity(0.2),
+                            Theme.of(context).colorScheme.primary.withOpacity(0.1),
                           ],
-                          onSelected: (value) async {
-                            if (value == 'edit') {
-                              _showEditAccountDialog(account);
-                            } else if (value == 'delete') {
-                              final confirm = await showDialog<bool>(
-                                context: context,
-                                builder: (context) => AlertDialog(
-                                  title: Text(AppLocalizations.of(context)
-                                          ?.translate('delete_account') ??
-                                      'Delete Account'),
-                                  content: Text(AppLocalizations.of(context)
-                                          ?.translate(
-                                              'delete_account_confirm') ??
-                                      'Are you sure you want to delete this account?'),
-                                  actions: [
-                                    TextButton(
-                                      onPressed: () =>
-                                          Navigator.pop(context, false),
-                                      child: Text(AppLocalizations.of(context)
-                                              ?.translate('cancel') ??
-                                          'Cancel'),
-                                    ),
-                                    TextButton(
-                                      onPressed: () =>
-                                          Navigator.pop(context, true),
-                                      child: Text(AppLocalizations.of(context)
-                                              ?.translate('delete') ??
-                                          'Delete'),
-                                    ),
-                                  ],
-                                ),
-                              );
-                              if (confirm == true) {
-                                await DatabaseManager().accountsDatabaseHelper
-                                    .deleteAccount(account['id']);
-                                _loadData();
-                              }
-                            }
-                          },
                         ),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(
+                          color: Theme.of(context).colorScheme.primary.withOpacity(0.3),
+                          width: 1,
+                        ),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Theme.of(context).colorScheme.primary.withOpacity(0.15),
+                            blurRadius: 4,
+                            offset: const Offset(0, 1),
+                          ),
+                        ],
+                      ),
+                      child: Icon(
+                        account['type'] == 'Cash'
+                            ? Icons.account_balance_wallet
+                            : account['type'] == 'Bank'
+                                ? Icons.account_balance
+                                : Icons.savings,
+                        color: Theme.of(context).colorScheme.primary,
+                        size: 22,
+                      ),
+                    ),
+              title: Text(
+                account['name'],
+                style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w700,
+                  color: Theme.of(context).colorScheme.onSurface,
+                  letterSpacing: 0.2,
                 ),
               ),
+              subtitle: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const SizedBox(height: 4),
+                  _buildAccountInfoRow(
+                    '${AppLocalizations.of(context)?.translate('current_balance') ?? 'Current Balance'}',
+                    '${Currencies.symbols[account['currency']]}${currentBalance.toStringAsFixed(2)}',
+                    Theme.of(context).colorScheme.tertiary,
+                  ),
+                  const SizedBox(height: 2),
+                  _buildAccountInfoRow(
+                    '${AppLocalizations.of(context)?.translate('income') ?? 'Income'}',
+                    '${Currencies.symbols[account['currency']]}${incomeAmount.toStringAsFixed(2)}',
+                    Theme.of(context).colorScheme.secondary,
+                  ),
+                  const SizedBox(height: 2),
+                  _buildAccountInfoRow(
+                    '${AppLocalizations.of(context)?.translate('expenses') ?? 'Expenses'}',
+                    '${Currencies.symbols[account['currency']]}${debitedAmount.toStringAsFixed(2)}',
+                    Theme.of(context).colorScheme.error,
+                  ),
+                ],
+              ),
+              trailing: _isSelectionMode
+                  ? null
+                  : Icon(
+                      Icons.arrow_forward_ios,
+                      size: 16,
+                      color: Theme.of(context).colorScheme.outline,
+                    ),
             ),
           );
         },

@@ -1,6 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
-import 'package:cash_notes/core/localization/app_localizations.dart';
 
 class EnhancedPINLockScreen extends StatefulWidget {
   final Function(bool) onAuthenticationResult;
@@ -275,7 +273,7 @@ class _EnhancedPINLockScreenState extends State<EnhancedPINLockScreen> {
   }
 
   Widget _buildPasswordField() {
-    return Container(
+    return SizedBox(
       width: 250,
       child: TextField(
         controller: _textController,

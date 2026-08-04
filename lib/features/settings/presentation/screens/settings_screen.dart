@@ -1,7 +1,6 @@
 // settings_screen.dart
 
 import 'package:cash_notes/core/services/enterprise_export_service.dart' hide SettingsService;
-import 'package:cash_notes/main.dart';
 import 'package:cash_notes/core/constants/currencies.dart';
 import 'package:cash_notes/core/localization/app_localizations.dart';
 import 'package:cash_notes/core/theme/theme_cubit.dart';
@@ -12,7 +11,8 @@ import 'package:cash_notes/core/bloc/settings/settings_event.dart';
 import 'package:cash_notes/core/constants/calendars.dart' as calendar_constants;
 import 'package:cash_notes/core/services/export_service.dart';
 import 'package:cash_notes/core/services/settings_service.dart';
-// Removed duplicate import of calendars.dart
+import 'package:cash_notes/core/services/enterprise_security_service.dart';
+import 'package:cash_notes/core/utils/file_operation_helper.dart';
 import 'package:cash_notes/features/categories/presentation/screen/show_categories_screen.dart';
 import 'package:cash_notes/features/trash/presentation/screens/trash_screen.dart';
 import 'package:cash_notes/features/settings/presentation/screens/enterprise_security_settings_screen.dart';
@@ -35,13 +35,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
   final ExportService _exportService = ExportService();
   final EnterpriseExportService _enterpriseExportService =
       EnterpriseExportService();
+  final EnterpriseSecurityService _securityService =
+      EnterpriseSecurityService();
 
   @override
   void initState() {
     super.initState();
   }
 
-  String _getLanguageName(String code) {
+String _getLanguageName(String code) {
     switch (code) {
       case 'fa':
         return 'دری (Dari)';
@@ -50,6 +52,55 @@ class _SettingsScreenState extends State<SettingsScreen> {
       default:
         return 'English';
     }
+  }
+
+  Future<bool> _verifyCredentials() async {
+    await _securityService.initialize();
+
+    if (!_securityService.isLockEnabled()) {
+      return true;
+    }
+
+    String lockType = _securityService.getLockType();
+
+    if (lockType == 'pin') {
+      final pinController = TextEditingController();
+      return await showDialog<bool>(
+        context: context,
+        builder: (context) {
+          return AlertDialog(
+            title: const Text('Enter PIN'),
+            content: TextField(
+              controller: pinController,
+              obscureText: true,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(
+                labelText: 'PIN',
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () {
+                  Navigator.pop(context, false);
+                },
+                child: const Text('Cancel'),
+              ),
+              ElevatedButton(
+                onPressed: () async {
+                  final isValid = await _securityService.verifyPIN(pinController.text);
+                  Navigator.pop(context, isValid);
+                },
+                child: const Text('Verify'),
+              ),
+            ],
+          );
+        },
+      ) ?? false;
+    } else if (lockType == 'biometric') {
+      return await _securityService.authenticateWithBiometrics(context);
+    }
+
+    return true;
   }
 
   // Show export options dialog with enterprise features
@@ -170,46 +221,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
         Navigator.pop(dialogContext!);
       }
 
-      // Show success message with file path
+      // Show success message with enhanced actions
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-                "${AppLocalizations.of(context)?.translate('export_success') ?? 'Data exported successfully'}\n${AppLocalizations.of(context)?.translate('file_saved_to') ?? 'File saved to'}: $filePath"),
-            duration: const Duration(seconds: 10),
-            action: SnackBarAction(
-              label: AppLocalizations.of(context)?.translate('open_folder') ??
-                  'Open Folder',
-              onPressed: () async {
-                // Extract directory path from the file path
-                String directoryPath = filePath.substring(0, filePath.lastIndexOf('/'));
-                // Try to open the file manager at the directory
-                // For now, we'll just show a message since proper file manager integration
-                // requires additional packages like file_picker or flutter_file_manager
-                if (context.mounted) {
-                  // Show a simple dialog to indicate the folder location
-                  showDialog(
-                    context: context,
-                    builder: (BuildContext context) {
-                      return AlertDialog(
-                        title: Text('File Location'),
-                        content: Text('File saved to: $directoryPath'),
-                        actions: [
-                          TextButton(
-                            onPressed: () {
-                              Navigator.of(context).pop();
-                            },
-                            child: Text('OK'),
-                          ),
-                        ],
-                      );
-                    },
-                  );
-                }
-              },
-            ),
-          ),
-        );
+        FileOperationHelper.showExportSuccessWithBothActions(context, filePath);
       }
     } catch (error) {
       // Dismiss the dialog
@@ -336,7 +350,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ? const Icon(Icons.check, color: Colors.green)
                       : null,
               onTap: () {
-                context.read<SettingsBloc>().add(UpdateCalendarType(
+                context.read<SettingsBloc>().add(const UpdateCalendarType(
                     calendar_constants.CalendarType.gregorian));
                 Navigator.pop(context);
               },
@@ -348,7 +362,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   : null,
               onTap: () {
                 context.read<SettingsBloc>().add(
-                    UpdateCalendarType(calendar_constants.CalendarType.shamsi));
+                    const UpdateCalendarType(calendar_constants.CalendarType.shamsi));
                 Navigator.pop(context);
               },
             ),
@@ -359,7 +373,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   : null,
               onTap: () {
                 context.read<SettingsBloc>().add(
-                    UpdateCalendarType(calendar_constants.CalendarType.qamari));
+                    const UpdateCalendarType(calendar_constants.CalendarType.qamari));
                 Navigator.pop(context);
               },
             ),
@@ -572,8 +586,38 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               Text(_getLanguageName(settingsState.language)),
                           trailing:
                               const Icon(Icons.arrow_forward_ios, size: 16),
-                          onTap: () => _showLanguageDialog(
+onTap: () => _showLanguageDialog(
                               context, settingsState.language),
+                        ),
+                        const Divider(height: 1),
+                        ListTile(
+                          leading: Icon(
+                            Icons.security,
+                            color: Theme.of(context).colorScheme.primary,
+                          ),
+                          title: Text(
+                            AppLocalizations.of(context)
+                                    ?.translate('security') ??
+                                'Security',
+                            style: const TextStyle(fontWeight: FontWeight.w600),
+                          ),
+                          subtitle: Text(AppLocalizations.of(context)
+                                  ?.translate('manage_security') ??
+                              'Manage your security settings'),
+                          trailing:
+                              const Icon(Icons.arrow_forward_ios, size: 16),
+                          onTap: () async {
+                            final isVerified = await _verifyCredentials();
+                            if (isVerified) {
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (context) =>
+                                      const EnterpriseSecuritySettingsScreen(),
+                                ),
+                              );
+                            }
+                          },
                         ),
                         const Divider(height: 1),
                         ListTile(
@@ -737,24 +781,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               onTap: () =>
                                   _showComingSoonSnackBar(context), // Updated
                             ),
-                            const Divider(height: 1),
-                            ListTile(
-                              leading: const Icon(Icons.security),
-                              title: Text(AppLocalizations.of(context)
-                                      ?.translate('security') ??
-                                  'Security'),
-                              trailing:
-                                  const Icon(Icons.arrow_forward_ios, size: 16),
-                              onTap: () {
-                                Navigator.push(
-                                  context,
-                                  MaterialPageRoute(
-                                    builder: (context) =>
-                                        const EnterpriseSecuritySettingsScreen(),
-                                  ),
-                                );
-                              },
-                            ),
+const Divider(height: 1),
                           ],
                         ),
                       ),

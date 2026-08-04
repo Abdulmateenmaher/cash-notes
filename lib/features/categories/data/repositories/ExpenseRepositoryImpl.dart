@@ -1,12 +1,12 @@
 import 'package:cash_notes/core/error/failures.dart';
-import 'package:cash_notes/core/database/database_helper.dart';
+import 'package:cash_notes/core/database/categories_database_helper.dart';
 import 'package:dartz/dartz.dart';
 import '../../domain/entities/CategoryEntity.dart';
 import '../../domain/repositories/CategoryRepository.dart';
 import '../models/CategoryModel.dart';
 
 class CategoryRepositoryImpl implements CategoryRepository {
-  final DatabaseHelper databaseHelper;
+  final CategoriesDatabaseHelper databaseHelper;
 
   CategoryRepositoryImpl({required this.databaseHelper});
 
@@ -38,7 +38,7 @@ class CategoryRepositoryImpl implements CategoryRepository {
   Future<Either<Failure, List<CategoryEntity>>> getAllCategories() async {
     try {
       final categories = await databaseHelper.readAllCategories();
-      return Right(categories.map((model) => model as CategoryEntity).toList());
+      return Right(categories.map((model) => model).toList());
     } catch (e) {
       return Left(DatabaseFailure(e.toString()));
     }

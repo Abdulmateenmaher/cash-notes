@@ -1,10 +1,10 @@
-import 'package:cash_notes/core/database/database_helper.dart';
 
+import 'package:cash_notes/core/database/accounts_database_helper.dart';
 import 'package:cash_notes/features/accounts/domain/entities/account_entity.dart';
 import 'package:cash_notes/features/accounts/data/models/account_model.dart';
 
 class AccountRepositoryImpl {
-  final DatabaseHelper databaseHelper;
+  final AccountsDatabaseHelper databaseHelper;
 
   AccountRepositoryImpl({required this.databaseHelper});
 

@@ -5,6 +5,8 @@ import 'package:cash_notes/features/expenses/presentation/screens/expenses_scree
 import 'package:cash_notes/features/income/presentation/screens/income_screen.dart';
 import 'package:cash_notes/features/settings/presentation/screens/settings_screen.dart';
 import 'package:cash_notes/features/statistics/presentation/screens/statistics_screen.dart';
+import 'package:cash_notes/core/widgets/enhanced_3d_components.dart';
+import 'package:cash_notes/core/theme/app_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:google_nav_bar/google_nav_bar.dart';
@@ -22,11 +24,9 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   int _selectedIndex = 0;
-  bool _isBottomNavVisible = true;
   late ScrollController _scrollController;
-  late AnimationController _animationController;
-  late Animation<double> _animation;
-  double _scrollThreshold = 50.0;
+  late AnimationController _slideController;
+  late Animation<double> _slideAnimation;
   bool _doubleBackExit = false;
   Timer? _timer;
 
@@ -34,34 +34,19 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   void initState() {
     super.initState();
     _scrollController = ScrollController();
-    _scrollController.addListener(_scrollListener);
-    _animationController = AnimationController(
-      duration: const Duration(milliseconds: 200),
+    
+    _slideController = AnimationController(
+      duration: const Duration(milliseconds: 400),
       vsync: this,
     );
-    _animation = CurvedAnimation(
-      parent: _animationController,
-      curve: Curves.easeOutCubic,
-    );
-    _animationController.forward();
+    _slideAnimation = Tween<double>(
+      begin: 1.0,
+      end: 0.0,
+    ).animate(CurvedAnimation(
+      parent: _slideController,
+      curve: Curves.elasticOut,
+    ));
   }
-
-  void _scrollListener() {
-    // Trigger the hide/show behavior based on scroll direction
-    if (_scrollController.position.userScrollDirection == ScrollDirection.reverse) {
-      // Scrolling down - hide the bottom bar if it's visible
-      if (_isBottomNavVisible) {
-        setState(() => _isBottomNavVisible = false);
-        _animationController.reverse();
-      }
-    } else if (_scrollController.position.userScrollDirection == ScrollDirection.forward) {
-      // Scrolling up - show the bottom bar if it's hidden
-      if (!_isBottomNavVisible) {
-        setState(() => _isBottomNavVisible = true);
-        _animationController.forward();
-      }
-    }
- }
 
   Future<bool> _onWillPop() async {
     // If on any screen other than expenses (index 0), navigate to expenses
@@ -95,7 +80,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   @override
   void dispose() {
     _scrollController.dispose();
-    _animationController.dispose();
+    _slideController.dispose();
     _timer?.cancel();
     super.dispose();
   }
@@ -111,102 +96,108 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
       case 3:
         return AccountsScreen(scrollController: _scrollController);
       case 4:
-        return SettingsScreen(scrollController: _scrollController);
+        return SettingsScreen(
+          scrollController: _scrollController,
+          onLanguageChanged: widget.setLocale,
+        );
       default:
         return ExpensesScreen(scrollController: _scrollController);
     }
   }
 
+  void _onTabChange(int index) {
+    if (index != _selectedIndex) {
+      HapticFeedback.lightImpact();
+      setState(() {
+        _selectedIndex = index;
+      });
+      _slideController.forward().then((_) {
+        _slideController.reset();
+      });
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    
     return WillPopScope(
       onWillPop: _onWillPop,
       child: Scaffold(
-        body: _getScreen(_selectedIndex),
-        bottomNavigationBar: _isBottomNavVisible
-          ? AnimatedBuilder(
-              animation: _animation,
-              builder: (context, child) {
-                return Transform.translate(
-                  offset: Offset(0, (1 - _animation.value) * 100),
-                  child: Container(
-                    decoration: BoxDecoration(
-                      color: Theme.of(context).colorScheme.surface,
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withOpacity(0.1),
-                          blurRadius: 10,
-                          offset: const Offset(0, -2),
-                        ),
-                      ],
-                    ),
-                    child: SafeArea(
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-                        child: GNav(
-                          selectedIndex: _selectedIndex,
-                          onTabChange: (index) {
-                            if (index != _selectedIndex) {
-                              HapticFeedback.lightImpact();
-                              setState(() {
-                                _selectedIndex = index;
-                              });
-                            }
-                          },
-                          gap: 6,
-                          activeColor: Colors.white,
-                          iconSize: 22,
-                          padding:
-                              const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                          duration: const Duration(milliseconds: 400),
-                          tabBackgroundColor:
-                              Theme.of(context).colorScheme.primary.withOpacity(0.8),
-                          color: Colors.grey[600],
-                          tabs: [
-                            GButton(
-                              icon: Icons.shopping_cart_outlined,
-                              text: AppLocalizations.of(context)?.translate('expenses') ??
-                                  'Expenses',
-                              backgroundColor: Colors.red.withOpacity(0.7),
-                            ),
-                            GButton(
-                              icon: Icons.payments_outlined,
-                              text: AppLocalizations.of(context)?.translate('income') ??
-                                  'Income',
-                              backgroundColor: Colors.green.withOpacity(0.7),
-                            ),
-                            GButton(
-                              icon: Icons.bar_chart_sharp,
-                              text: AppLocalizations.of(context)?.translate('statistics') ??
-                                  'Statistics',
-                              backgroundColor:
-                                  Colors.deepPurple.withOpacity(0.7),
-                            ),
-                            GButton(
-                              icon: Icons.account_balance_wallet_outlined,
-                              text: AppLocalizations.of(context)?.translate('accounts') ??
-                                  'Accounts',
-                              backgroundColor:
-                                  const Color.fromARGB(255, 3, 24, 41).withOpacity(0.7),
-                            ),
-                            GButton(
-                              icon: Icons.tune_outlined,
-                              text: AppLocalizations.of(context)?.translate('settings') ??
-                                  'Settings',
-                              backgroundColor: Theme.of(context)
-                                  .colorScheme
-                                  .secondary
-                                  .withOpacity(0.7),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                );
-              },
-            )
-          : null,
+        body: AnimatedBuilder(
+          animation: _slideAnimation,
+          builder: (context, child) {
+            return Transform.scale(
+              scale: 1.0,
+              child: _getScreen(_selectedIndex),
+            );
+          },
+        ),
+        bottomNavigationBar: Container(
+          margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+          decoration: BoxDecoration(
+            color: Theme.of(context).colorScheme.surface.withOpacity(0.95),
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(
+              color: (isDark ? Colors.white : Colors.black).withOpacity(0.1),
+              width: 1,
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withOpacity(0.1),
+                blurRadius: 10,
+                offset: const Offset(0, -2),
+              ),
+            ],
+          ),
+          child: SafeArea(
+            child: GNav(
+              selectedIndex: _selectedIndex,
+              onTabChange: _onTabChange,
+              gap: 6,
+              activeColor: Colors.white,
+              iconSize: 22,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              duration: const Duration(milliseconds: 400),
+              tabBackgroundColor: Colors.transparent,
+              color: isDark ? Colors.white70 : Colors.black54,
+              tabs: [
+                GButton(
+                  icon: Icons.shopping_cart_outlined,
+                  text: AppLocalizations.of(context)?.translate('expenses') ?? 'Expenses',
+                  backgroundColor: AppTheme.errorGradient.colors.first.withOpacity(0.8),
+                  margin: const EdgeInsets.symmetric(horizontal: 2),
+                ),
+                GButton(
+                  icon: Icons.payments_outlined,
+                  text: AppLocalizations.of(context)?.translate('income') ?? 'Income',
+                  backgroundColor: AppTheme.successGradient.colors.first.withOpacity(0.8),
+                  margin: const EdgeInsets.symmetric(horizontal: 2),
+                ),
+                GButton(
+                  icon: Icons.bar_chart_sharp,
+                  text: AppLocalizations.of(context)?.translate('statistics') ?? 'Statistics',
+                  backgroundColor: const Color(0xFF8B5CF6).withOpacity(0.8),
+                  margin: const EdgeInsets.symmetric(horizontal: 2),
+                ),
+                GButton(
+                  icon: Icons.account_balance_wallet_outlined,
+                  text: AppLocalizations.of(context)?.translate('accounts') ?? 'Accounts',
+                  backgroundColor: const Color(0xFF3B82F6).withOpacity(0.8),
+                  margin: const EdgeInsets.symmetric(horizontal: 2),
+                ),
+                GButton(
+                  icon: Icons.tune_outlined,
+                  text: AppLocalizations.of(context)?.translate('settings') ?? 'Settings',
+                  backgroundColor: colorScheme.secondary.withOpacity(0.8),
+                  margin: const EdgeInsets.symmetric(horizontal: 2),
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }

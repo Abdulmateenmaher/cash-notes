@@ -1,7 +1,6 @@
 import 'package:shamsi_date/shamsi_date.dart';
 import 'package:hijri/hijri_calendar.dart';
 import '../constants/calendars.dart';
-import '../enums/calendar_type.dart';
 
 class DateConverter {
   /// Formats a UTC DateTime from DB to localized string
@@ -30,7 +29,7 @@ class DateConverter {
       String userInputDate, CalendarType sourceCalendar) {
     try {
       final parts = userInputDate.split('/');
-      if (parts.length != 3) throw FormatException('Invalid date format');
+      if (parts.length != 3) throw const FormatException('Invalid date format');
 
       final year = int.parse(parts[0]);
       final month = int.parse(parts[1]);

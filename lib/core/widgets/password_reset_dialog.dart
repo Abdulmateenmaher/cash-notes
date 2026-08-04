@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:cash_notes/core/services/enterprise_security_service.dart';
-import 'package:cash_notes/core/localization/app_localizations.dart';
 
 class PasswordResetDialog extends StatefulWidget {
   final String resetType; // 'pin', 'password', or 'all'

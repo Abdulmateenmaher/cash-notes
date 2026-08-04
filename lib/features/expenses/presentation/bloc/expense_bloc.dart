@@ -85,7 +85,7 @@ class ExpenseBloc extends Bloc<ExpenseEvent, ExpenseState> {
         expenses.sort((a, b) => b.date.compareTo(a.date)); // Sort descending
         emit(ExpenseLoaded(expenses));
       } else {
-        emit(ExpenseError('Failed to delete expense'));
+        emit(const ExpenseError('Failed to delete expense'));
       }
     } catch (e) {
       emit(ExpenseError(e.toString()));
@@ -148,7 +148,7 @@ class ExpenseBloc extends Bloc<ExpenseEvent, ExpenseState> {
         expenses.sort((a, b) => b.date.compareTo(a.date)); // Sort descending
         emit(ExpenseLoaded(expenses));
       } else {
-        emit(ExpenseError('Failed to restore expense'));
+        emit(const ExpenseError('Failed to restore expense'));
       }
     } catch (e) {
       emit(ExpenseError(e.toString()));

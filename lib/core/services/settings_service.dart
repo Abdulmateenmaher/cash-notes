@@ -1,7 +1,5 @@
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter/material.dart';
 import '../constants/calendars.dart';
-import '../database/settings_database_helper.dart';
 import '../database/database_manager.dart';
 
 class SettingsService {

@@ -1,4 +1,3 @@
-import 'package:cash_notes/core/database/database_helper.dart';
 import 'package:cash_notes/core/database/database_manager.dart';
 import 'package:cash_notes/core/localization/app_localizations.dart';
 import 'package:cash_notes/core/widgets/custom_app_bar.dart';
@@ -135,9 +134,9 @@ class _TrashScreenState extends State<TrashScreen>
           ),
           TextButton(
             onPressed: () => Navigator.pop(context, true),
+            style: TextButton.styleFrom(foregroundColor: Colors.red),
             child: Text(
                 AppLocalizations.of(context)?.translate('delete') ?? 'Delete'),
-            style: TextButton.styleFrom(foregroundColor: Colors.red),
           ),
         ],
       ),
@@ -507,18 +506,18 @@ class _TrashScreenState extends State<TrashScreen>
     return Scaffold(
       appBar: CustomAppBar(
         title: AppLocalizations.of(context)?.translate('trash') ?? 'Trash',
-        actions: [],
+        actions: const [],
       ),
       body: Column(
         children: [
           Container(
             decoration: BoxDecoration(
               color: Theme.of(context).colorScheme.surface,
-              boxShadow: [
+              boxShadow: const [
                 BoxShadow(
                   color: Colors.black12,
                   blurRadius: 4,
-                  offset: const Offset(0, 2),
+                  offset: Offset(0, 2),
                 ),
               ],
             ),
@@ -532,22 +531,22 @@ class _TrashScreenState extends State<TrashScreen>
                 Tab(
                   text: AppLocalizations.of(context)?.translate('accounts') ??
                       'Accounts',
-                  icon: Icon(Icons.account_balance_wallet),
+                  icon: const Icon(Icons.account_balance_wallet),
                 ),
                 Tab(
                   text: AppLocalizations.of(context)?.translate('categories') ??
                       'Categories',
-                  icon: Icon(Icons.category),
+                  icon: const Icon(Icons.category),
                 ),
                 Tab(
                   text: AppLocalizations.of(context)?.translate('expenses') ??
                       'Expenses',
-                  icon: Icon(Icons.money_off),
+                  icon: const Icon(Icons.money_off),
                 ),
                 Tab(
                   text: AppLocalizations.of(context)?.translate('income') ??
                       'Income',
-                  icon: Icon(Icons.attach_money_outlined),
+                  icon: const Icon(Icons.attach_money_outlined),
                 ),
               ],
             ),

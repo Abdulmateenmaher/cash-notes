@@ -26,7 +26,7 @@ class SecureRouteGuard {
 class _SecureRouteGuardWidget extends StatefulWidget {
   final Widget Function(BuildContext) builder;
 
-  const _SecureRouteGuardWidget({required this.builder, Key? key}) : super(key: key);
+  const _SecureRouteGuardWidget({required this.builder});
 
   @override
   State<_SecureRouteGuardWidget> createState() => _SecureRouteGuardWidgetState();

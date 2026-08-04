@@ -2,10 +2,8 @@ import 'package:cash_notes/core/constants/calendars.dart';
 import 'package:cash_notes/core/widgets/date_picker_dialogs.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:shamsi_date/shamsi_date.dart';
 import '../bloc/settings/settings_bloc.dart';
 import '../bloc/settings/settings_state.dart';
-import '../enums/calendar_type.dart';
 import '../utils/date_converter.dart';
 import '../localization/app_localizations.dart';
 

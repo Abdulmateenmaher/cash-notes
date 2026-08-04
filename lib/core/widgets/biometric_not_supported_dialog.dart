@@ -60,18 +60,18 @@ class BiometricNotSupportedDialog extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 8),
-                Row(
+                const Row(
                   children: [
-                    const Icon(Icons.lock_outline, size: 16),
-                    const SizedBox(width: 8),
+                    Icon(Icons.lock_outline, size: 16),
+                    SizedBox(width: 8),
                     Text('PIN Lock (6-digit)'),
                   ],
                 ),
                 const SizedBox(height: 4),
-                Row(
+                const Row(
                   children: [
-                    const Icon(Icons.grid_view, size: 16),
-                    const SizedBox(width: 8),
+                    Icon(Icons.grid_view, size: 16),
+                    SizedBox(width: 8),
                     Text('Pattern Lock'),
                   ],
                 ),

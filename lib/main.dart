@@ -2,6 +2,7 @@ import 'package:cash_notes/core/database/database_manager.dart';
 import 'package:cash_notes/core/localization/app_localizations.dart';
 import 'package:cash_notes/core/services/settings_service.dart';
 import 'package:cash_notes/core/theme/theme_cubit.dart';
+import 'package:cash_notes/core/theme/app_theme.dart';
 import 'package:cash_notes/core/bloc/settings/settings_bloc.dart';
 import 'package:cash_notes/core/bloc/settings/settings_event.dart';
 import 'package:cash_notes/features/categories/data/repositories/category_repository_impl.dart';
@@ -26,6 +27,7 @@ import 'package:cash_notes/features/income/domain/usecases/get_all_incomes.dart'
 import 'package:cash_notes/features/income/domain/usecases/update_income.dart';
 import 'package:cash_notes/features/income/presentation/bloc/income_bloc.dart';
 import 'package:cash_notes/features/welcome/presentation/screens/welcome_screen.dart';
+import 'package:cash_notes/features/settings/presentation/screens/settings_screen.dart';
 import 'package:cash_notes/core/services/enterprise_security_service.dart';
 import 'package:cash_notes/core/services/app_lifecycle_manager.dart';
 import 'package:flutter/material.dart';
@@ -161,110 +163,8 @@ class MainAppState extends State<MyApp> {
           return MaterialApp(
             title: 'Cash Notes',
             debugShowCheckedModeBanner: false,
-            theme: ThemeData(
-              brightness: Brightness.light,
-              colorScheme: ColorScheme.fromSeed(
-                seedColor: Colors.teal,
-                brightness: Brightness.light,
-                primary: Colors.teal,
-                secondary: Colors.blue,
-                tertiary: Colors.green,
-                error: Colors.red,
-                surface: Colors.grey.shade50,
-                onSurface: Colors.grey.shade900,
-              ),
-              useMaterial3: true,
-              cardTheme: CardThemeData(
-                elevation: 0,
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16)),
-                color: Colors.white,
-                shadowColor: Colors.black.withValues(alpha: 0.1),
-              ),
-              appBarTheme: const AppBarTheme(
-                centerTitle: true,
-                elevation: 0,
-                scrolledUnderElevation: 0,
-                backgroundColor: Colors.transparent,
-              ),
-              inputDecorationTheme: InputDecorationTheme(
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(16),
-                  borderSide: BorderSide.none,
-                ),
-                filled: true,
-                fillColor: Colors.grey.shade50,
-                contentPadding: const EdgeInsets.symmetric(
-                    horizontal: 16, vertical: 16),
-              ),
-              elevatedButtonTheme: ElevatedButtonThemeData(
-                style: ElevatedButton.styleFrom(
-                  elevation: 0,
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16)),
-                  padding: const EdgeInsets.symmetric(
-                      horizontal: 24, vertical: 16),
-                ),
-              ),
-              floatingActionButtonTheme:
-                  const FloatingActionButtonThemeData(
-                elevation: 0,
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.all(Radius.circular(16))),
-              ),
-            ),
-            darkTheme: ThemeData(
-              brightness: Brightness.dark,
-              colorScheme: ColorScheme.fromSeed(
-                seedColor: Colors.teal,
-                brightness: Brightness.dark,
-                primary: Colors.teal.shade300,
-                secondary: Colors.blue.shade300,
-                tertiary: Colors.green.shade300,
-                error: Colors.red.shade300,
-                surface: Colors.grey.shade900,
-                onSurface: Colors.grey.shade100,
-              ),
-              useMaterial3: true,
-              cardTheme: CardThemeData(
-                elevation: 0,
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16)),
-                color: Colors.grey.shade900,
-                shadowColor: Colors.black.withValues(alpha: 0.3),
-              ),
-              appBarTheme: const AppBarTheme(
-                centerTitle: true,
-                elevation: 0,
-                scrolledUnderElevation: 0,
-                backgroundColor: Colors.transparent,
-              ),
-              inputDecorationTheme: InputDecorationTheme(
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(16),
-                  borderSide: BorderSide.none,
-                ),
-                filled: true,
-                fillColor: Colors.grey.shade800,
-                contentPadding: const EdgeInsets.symmetric(
-                    horizontal: 16, vertical: 16),
-              ),
-              elevatedButtonTheme: ElevatedButtonThemeData(
-                style: ElevatedButton.styleFrom(
-                  elevation: 0,
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16)),
-                  padding: const EdgeInsets.symmetric(
-                      horizontal: 24, vertical: 16),
-                ),
-              ),
-              floatingActionButtonTheme:
-                  const FloatingActionButtonThemeData(
-                elevation: 0,
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.all(Radius.circular(16))),
-              ),
-            ),
+            theme: AppTheme.lightTheme,
+            darkTheme: AppTheme.darkTheme,
             themeMode: themeMode,
             locale: _locale,
             localizationsDelegates: const [
@@ -283,6 +183,15 @@ class MainAppState extends State<MyApp> {
               );
             },
             home: WelcomeScreen(setLocale: setLocale),
+            onGenerateRoute: (settings) {
+              // Pass setLocale callback to all screens that need it
+              if (settings.name == '/settings') {
+                return MaterialPageRoute(
+                  builder: (context) => SettingsScreen(onLanguageChanged: setLocale),
+                );
+              }
+              return null;
+            },
           );
         },
       ),

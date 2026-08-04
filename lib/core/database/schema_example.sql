@@ -30,8 +30,12 @@ CREATE TABLE income (
 CREATE TABLE accounts (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   name TEXT NOT NULL,
+  type TEXT NOT NULL,
   balance REAL NOT NULL DEFAULT 0.0,
   currency TEXT NOT NULL DEFAULT 'AFN',
+  start_date TEXT,
+  end_date TEXT,
+  is_deleted INTEGER DEFAULT 0,
   -- Store date as TEXT in ISO8601 format (UTC)
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
   updated_at TEXT NOT NULL DEFAULT (datetime('now'))

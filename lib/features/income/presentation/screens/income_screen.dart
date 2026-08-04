@@ -1,5 +1,7 @@
 import 'package:cash_notes/core/database/database_manager.dart';
 import 'package:cash_notes/core/widgets/date_picker_dialogs.dart';
+import 'package:cash_notes/core/widgets/enhanced_3d_components.dart';
+import 'package:cash_notes/core/theme/app_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:cash_notes/core/localization/app_localizations.dart';
@@ -12,6 +14,7 @@ import 'package:cash_notes/features/income/presentation/bloc/income_state.dart';
 import 'package:cash_notes/features/income/presentation/screens/income_detail_screen.dart';
 import 'package:cash_notes/features/income/presentation/screens/add_edit_income_screen.dart';
 import 'package:cash_notes/core/widgets/custom_app_bar.dart';
+import 'package:cash_notes/core/widgets/summary_card.dart';
 
 import 'package:cash_notes/core/constants/filter_types.dart';
 
@@ -29,7 +32,7 @@ class _IncomeScreenState extends State<IncomeScreen> {
   String? _selectedAccount;
   FilterType _selectedFilter = FilterType.month;
   DateTimeRange? _dateRange;
-  Set<int> _selectedItems = {};
+  final Set<int> _selectedItems = {};
   bool _isSelectionMode = false;
 
   @override
@@ -136,6 +139,26 @@ class _IncomeScreenState extends State<IncomeScreen> {
     });
   }
 
+  void _selectAllItems() {
+    if (context.read<IncomeBloc>().state is! IncomeLoaded) return;
+    
+    final state = context.read<IncomeBloc>().state as IncomeLoaded;
+    final allItemsSelected = _selectedItems.length == state.incomes.length;
+    
+    setState(() {
+      if (allItemsSelected) {
+        // Deselect all
+        _selectedItems.clear();
+      } else {
+        // Select all
+        _selectedItems.clear();
+        for (var income in state.incomes) {
+          _selectedItems.add(income.id!);
+        }
+      }
+    });
+  }
+
   String _getFilterDisplayName(FilterType filter) {
     switch (filter) {
       case FilterType.day:
@@ -167,6 +190,10 @@ class _IncomeScreenState extends State<IncomeScreen> {
   }
 
   Widget _buildSummaryWidget() {
+    return _buildSummaryContent();
+  }
+
+  Widget _buildSummaryContent() {
     return BlocBuilder<IncomeBloc, IncomeState>(
       builder: (context, state) {
         double total = 0.0;
@@ -176,72 +203,19 @@ class _IncomeScreenState extends State<IncomeScreen> {
           count = state.incomes.length;
         }
 
-        return Container(
-          padding: const EdgeInsets.all(8),
-          decoration: BoxDecoration(
-            color: Theme.of(context).appBarTheme.backgroundColor?.withOpacity(0.1),
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(
-              color: Theme.of(context).dividerColor.withOpacity(0.1),
-              width: 0.5,
+        return SummaryCard(
+          items: [
+            SummaryItem(
+              label: AppLocalizations.of(context)?.translate('total_income') ?? 'Total Income',
+              value: '${Currencies.symbols[_selectedCurrency]}${total.toStringAsFixed(2)}',
+              valueColor: Theme.of(context).colorScheme.tertiary,
             ),
-          ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-            children: [
-              Expanded(
-                child: Column(
-                  children: [
-                    Text(
-                      AppLocalizations.of(context)?.translate('total_income') ?? 'Total Income',
-                      style: TextStyle(
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      '${Currencies.symbols[_selectedCurrency]}${total.toStringAsFixed(2)}',
-                      style: TextStyle(
-                        color: Theme.of(context).colorScheme.tertiary,
-                        fontSize: 12,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Container(
-                width: 1,
-                height: 35,
-                color: Theme.of(context).dividerColor.withOpacity(0.3),
-              ),
-              Expanded(
-                child: Column(
-                  children: [
-                    Text(
-                      AppLocalizations.of(context)?.translate('transactions') ?? 'Transactions',
-                      style: TextStyle(
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      '$count',
-                      style: TextStyle(
-                        color: Theme.of(context).colorScheme.onSurface,
-                        fontSize: 12,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
+            SummaryItem(
+              label: AppLocalizations.of(context)?.translate('transactions') ?? 'Transactions',
+              value: '$count',
+              valueColor: Theme.of(context).colorScheme.onSurface,
+            ),
+          ],
         );
       },
     );
@@ -249,33 +223,54 @@ class _IncomeScreenState extends State<IncomeScreen> {
 
   Widget _buildFilterContent() {
     return Container(
-      margin: const EdgeInsets.all(5),
-      decoration: BoxDecoration(
-        color: Theme.of(context).cardColor.withOpacity(0.2),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: Theme.of(context).dividerColor.withOpacity(0.3),
-          width: 0.5,
-        ),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 12),
-        child: Row(
-          children: [
-            Expanded(
-              child: _buildDropdown(
-                value: _selectedAccount,
-                labelText: AppLocalizations.of(context)?.translate('account') ?? 'Account',
-                icon: Icons.account_balance_wallet,
+      padding: const EdgeInsets.all(8),
+      child: Row(
+        children: [
+          Expanded(
+            flex: 1,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              constraints: const BoxConstraints(minWidth: 140),
+              child: DropdownButtonFormField<String>(
+                initialValue: _selectedAccount,
+                decoration: InputDecoration(
+                  labelText: AppLocalizations.of(context)?.translate('account') ?? 'Account',
+                  prefixIcon: Icon(Icons.account_balance_wallet, size: 16, color: Theme.of(context).colorScheme.primary),
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
+                  isDense: true,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(10),
+                    borderSide: BorderSide(color: Theme.of(context).dividerColor.withOpacity(0.3), width: 0.5),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(10),
+                    borderSide: BorderSide(color: Theme.of(context).dividerColor.withOpacity(0.3), width: 0.5),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(10),
+                    borderSide: BorderSide(color: Theme.of(context).colorScheme.primary, width: 1.5),
+                  ),
+                  labelStyle: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant),
+                ),
+                dropdownColor: Theme.of(context).scaffoldBackgroundColor,
+                iconEnabledColor: Theme.of(context).colorScheme.primary,
+                style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontSize: 11),
+                isExpanded: true,
                 items: [
-                  DropdownMenuItem<String>(
+                  DropdownMenuItem(
                     value: null,
-                    child: Text(AppLocalizations.of(context)?.translate('all_accounts') ?? 'All Accounts'),
+                    child: Text(
+                      AppLocalizations.of(context)?.translate('all_accounts') ?? 'All Accounts',
+                      style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurface),
+                    ),
                   ),
                   ..._accounts.map((account) => DropdownMenuItem(
-                        value: account['id'].toString(),
-                        child: Text(account['name']),
-                      )),
+                    value: account['id'].toString(),
+                    child: Text(
+                      account['name'],
+                      style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurface),
+                    ),
+                  )),
                 ],
                 onChanged: (value) {
                   setState(() => _selectedAccount = value);
@@ -283,16 +278,45 @@ class _IncomeScreenState extends State<IncomeScreen> {
                 },
               ),
             ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: _buildDropdown<FilterType>(
-                value: _selectedFilter,
-                labelText: AppLocalizations.of(context)?.translate('filter_by_time') ?? 'Time',
-                icon: Icons.access_time,
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            flex: 1,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 2),
+              constraints: const BoxConstraints(minWidth: 140),
+              child: DropdownButtonFormField<FilterType>(
+                initialValue: _selectedFilter,
+                decoration: InputDecoration(
+                  labelText: AppLocalizations.of(context)?.translate('filter_by_time') ?? 'Time',
+                  prefixIcon: Icon(Icons.access_time, size: 16, color: Theme.of(context).colorScheme.primary),
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
+                  isDense: true,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(10),
+                    borderSide: BorderSide(color: Theme.of(context).dividerColor.withOpacity(0.3), width: 0.5),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(10),
+                    borderSide: BorderSide(color: Theme.of(context).dividerColor.withOpacity(0.3), width: 0.5),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(10),
+                    borderSide: BorderSide(color: Theme.of(context).colorScheme.primary, width: 1.5),
+                  ),
+                  labelStyle: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant),
+                ),
+                dropdownColor: Theme.of(context).scaffoldBackgroundColor,
+                iconEnabledColor: Theme.of(context).colorScheme.primary,
+                style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontSize: 11),
+                isExpanded: true,
                 items: FilterType.values.map((filter) {
                   return DropdownMenuItem(
                     value: filter,
-                    child: Text(_getFilterDisplayName(filter)),
+                    child: Text(
+                      _getFilterDisplayName(filter),
+                      style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurface),
+                    ),
                   );
                 }).toList(),
                 onChanged: (FilterType? value) {
@@ -308,24 +332,27 @@ class _IncomeScreenState extends State<IncomeScreen> {
                 },
               ),
             ),
-            if (_dateRange != null) ...[
-              const SizedBox(width: 8),
-              IconButton(
-                onPressed: () {
-                  setState(() {
-                    _dateRange = null;
-                    _selectedFilter = FilterType.month;
-                  });
-                  _loadIncomes();
-                },
-                icon: Icon(Icons.clear, size: 18, color: Theme.of(context).colorScheme.onSurfaceVariant),
-                tooltip: 'Clear date range',
+          ),
+          if (_dateRange != null) ...[
+            const SizedBox(width: 4),
+            Enhanced3DButton(
+              onPressed: () {
+                setState(() {
+                  _dateRange = null;
+                  _selectedFilter = FilterType.month;
+                });
+                _loadIncomes();
+              },
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Theme.of(context).colorScheme.errorContainer,
+                foregroundColor: Theme.of(context).colorScheme.onErrorContainer,
                 padding: const EdgeInsets.all(8),
-                constraints: const BoxConstraints.tightFor(width: 32, height: 32),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
               ),
-            ],
+              child: Icon(Icons.clear, size: 14, color: Theme.of(context).colorScheme.onErrorContainer),
+            ),
           ],
-        ),
+        ],
       ),
     );
   }
@@ -338,7 +365,7 @@ class _IncomeScreenState extends State<IncomeScreen> {
     required ValueChanged<T?> onChanged,
   }) {
     return DropdownButtonFormField<T>(
-      value: value,
+      initialValue: value,
       decoration: InputDecoration(
         labelText: labelText,
         prefixIcon: Icon(icon, size: 18, color: Theme.of(context).colorScheme.primary),
@@ -366,26 +393,68 @@ class _IncomeScreenState extends State<IncomeScreen> {
     return Scaffold(
       appBar: _isSelectionMode
           ? AppBar(
-              title: Text('${_selectedItems.length} selected'),
+              title: Text('${_selectedItems.length} ${AppLocalizations.of(context)?.translate('selected') ?? 'selected'}'),
               leading: IconButton(
                 icon: const Icon(Icons.close),
                 onPressed: _exitSelectionMode,
               ),
               actions: [
                 IconButton(
+                  icon: Icon(
+                    context.read<IncomeBloc>().state is IncomeLoaded &&
+                            _selectedItems.length == (context.read<IncomeBloc>().state as IncomeLoaded).incomes.length &&
+                            (context.read<IncomeBloc>().state as IncomeLoaded).incomes.isNotEmpty
+                        ? Icons.deselect
+                        : Icons.select_all,
+                  ),
+                  onPressed: _selectAllItems,
+                  tooltip: context.read<IncomeBloc>().state is IncomeLoaded &&
+                          _selectedItems.length == (context.read<IncomeBloc>().state as IncomeLoaded).incomes.length &&
+                          (context.read<IncomeBloc>().state as IncomeLoaded).incomes.isNotEmpty
+                      ? 'Deselect All'
+                      : 'Select All',
+                ),
+                IconButton(
                   icon: const Icon(Icons.delete),
                   onPressed: _selectedItems.isNotEmpty ? _showMultiDeleteDialog : null,
                 ),
               ],
             )
-          : CustomAppBar(
-              title: AppLocalizations.of(context)?.translate('income') ?? 'Income',
-              summaryWidget: _buildSummaryWidget(),
-              actions: const [],
+          : PreferredSize(
+              preferredSize: const Size.fromHeight(kToolbarHeight + 160),
+              child: Transform.translate(
+                offset: const Offset(0, -10),
+                child: CustomAppBar(
+                  title: AppLocalizations.of(context)?.translate('income') ?? 'Income',
+                  summaryWidget: ConstrainedBox(
+                    constraints: const BoxConstraints(
+                      maxHeight: 150,
+                      minHeight: 100,
+                    ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Flexible(
+                          child: _buildSummaryContent(),
+                        ),
+                        const SizedBox(height: 6),
+                        Container(
+                          height: 1,
+                          margin: const EdgeInsets.symmetric(horizontal: 16),
+                          color: Colors.grey.withOpacity(0.3),
+                        ),
+                        const SizedBox(height: 6),
+                        Flexible(
+                          child: _buildFilterContent(),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
             ),
       body: Column(
         children: [
-          if (_accounts.isNotEmpty) _buildFilterContent(),
           Expanded(
             child: BlocBuilder<IncomeBloc, IncomeState>(
               builder: (context, state) {
@@ -409,7 +478,7 @@ class _IncomeScreenState extends State<IncomeScreen> {
                           ),
                           const SizedBox(height: 8),
                           Text(
-                            '${AppLocalizations.of(context)?.translate('tap_add_first') ?? 'Tap the + button to add your first'} ${AppLocalizations.of(context)?.translate('income')?.toLowerCase() ?? 'income'}',
+                            '${AppLocalizations.of(context)?.translate('tap_add_first') ?? 'Tap the + button to add your first'} ${AppLocalizations.of(context)?.translate('income').toLowerCase() ?? 'income'}',
                             textAlign: TextAlign.center,
                             style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                                   color: Theme.of(context).colorScheme.outline,
@@ -437,94 +506,138 @@ class _IncomeScreenState extends State<IncomeScreen> {
                               _startSelectionMode(income.id!);
                             }
                           },
-                          onTap: () {
-                            if (_isSelectionMode) {
-                              _toggleSelection(income.id!);
-                            } else {
-                              Navigator.of(context)
-                                  .push(
-                                    MaterialPageRoute(
-                                      builder: (_) => IncomeDetailScreen(income: income),
-                                    ),
+                          child: Enhanced3DListItem(
+                            enable3DEffects: true,
+                            onTap: () {
+                              if (_isSelectionMode) {
+                                _toggleSelection(income.id!);
+                              } else {
+                                Navigator.of(context)
+                                    .push(
+                                      MaterialPageRoute(
+                                        builder: (_) => IncomeDetailScreen(income: income),
+                                      ),
+                                    )
+                                    .then((_) => _loadIncomes());
+                              }
+                            },
+                            leading: _isSelectionMode
+                                ? Checkbox(
+                                    value: isSelected,
+                                    onChanged: (_) => _toggleSelection(income.id!),
+                                    activeColor: Theme.of(context).colorScheme.tertiary,
                                   )
-                                  .then((_) => _loadIncomes());
-                            }
-                          },
-                          child: Card(
-                            elevation: 0,
-                            margin: const EdgeInsets.symmetric(vertical: 4, horizontal: 2),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
-                              side: BorderSide(
-                                color: isSelected
-                                    ? Theme.of(context).colorScheme.primary.withOpacity(0.8)
-                                    : Theme.of(context).dividerColor.withOpacity(0.2),
-                                width: isSelected ? 1.5 : 1.0,
+                                : Container(
+                                    padding: const EdgeInsets.all(4),
+                                    decoration: BoxDecoration(
+                                      gradient: LinearGradient(
+                                        begin: Alignment.topLeft,
+                                        end: Alignment.bottomRight,
+                                        colors: [
+                                          Theme.of(context).colorScheme.tertiary.withOpacity(0.2),
+                                          Theme.of(context).colorScheme.tertiary.withOpacity(0.1),
+                                        ],
+                                      ),
+                                      borderRadius: BorderRadius.circular(10),
+                                      border: Border.all(
+                                        color: Theme.of(context).colorScheme.tertiary.withOpacity(0.3),
+                                        width: 1,
+                                      ),
+                                      boxShadow: [
+                                        BoxShadow(
+                                          color: Theme.of(context).colorScheme.tertiary.withOpacity(0.15),
+                                          blurRadius: 4,
+                                          offset: const Offset(0, 1),
+                                        ),
+                                      ],
+                                    ),
+                                    child: Icon(
+                                      Icons.trending_up,
+                                      color: Theme.of(context).colorScheme.tertiary,
+                                      size: 22,
+                                    ),
+                                  ),
+                            title: Text(
+                              income.title,
+                              style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                                fontWeight: FontWeight.w700,
+                                color: Theme.of(context).colorScheme.onSurface,
+                                letterSpacing: 0.2,
                               ),
                             ),
-                            color: isSelected
-                                ? Theme.of(context).colorScheme.primary.withOpacity(0.1)
-                                : Theme.of(context).cardColor,
-                            child: ListTile(
-                              leading: _isSelectionMode
-                                  ? Checkbox(
-                                      value: isSelected,
-                                      onChanged: (_) => _toggleSelection(income.id!),
-                                      activeColor: Theme.of(context).colorScheme.primary,
-                                    )
-                                  : Container(
-                                      padding: const EdgeInsets.all(10),
-                                      decoration: BoxDecoration(
-                                        color: Theme.of(context).colorScheme.tertiaryContainer.withOpacity(0.5),
-                                        borderRadius: BorderRadius.circular(10),
-                                      ),
-                                      child: Icon(
-                                        Icons.trending_up,
-                                        color: Theme.of(context).colorScheme.tertiary,
-                                        size: 24,
-                                      ),
+                            subtitle: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const SizedBox(height: 4),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 1),
+                                  decoration: BoxDecoration(
+                                    color: Theme.of(context).colorScheme.tertiaryContainer.withOpacity(0.6),
+                                    borderRadius: BorderRadius.circular(8),
+                                    border: Border.all(
+                                      color: Theme.of(context).colorScheme.tertiary.withOpacity(0.2),
+                                      width: 0.5,
                                     ),
-                              title: Text(
-                                income.title,
-                                style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
-                              ),
-                              subtitle: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  const SizedBox(height: 4),
-                                  Text(
+                                  ),
+                                  child: Text(
                                     income.category,
                                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                                          color: Theme.of(context).colorScheme.tertiary,
-                                          fontWeight: FontWeight.w500,
-                                        ),
+                                      color: Theme.of(context).colorScheme.tertiary,
+                                      fontWeight: FontWeight.w600,
+                                      fontSize: 12,
+                                    ),
                                   ),
-                                  const SizedBox(height: 2),
-                                  LocalizedDateText(
-                                    income.date,
-                                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                                          color: Theme.of(context).colorScheme.outline,
-                                        ),
+                                ),
+                                const SizedBox(height: 6),
+                                LocalizedDateText(
+                                  income.date,
+                                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                                    color: Theme.of(context).colorScheme.outline,
+                                    fontSize: 12,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            trailing: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                              decoration: BoxDecoration(
+                                gradient: LinearGradient(
+                                  begin: Alignment.topLeft,
+                                  end: Alignment.bottomRight,
+                                  colors: [
+                                    Theme.of(context).colorScheme.tertiary.withOpacity(0.15),
+                                    Theme.of(context).colorScheme.tertiary.withOpacity(0.05),
+                                  ],
+                                ),
+                                borderRadius: BorderRadius.circular(14),
+                                border: Border.all(
+                                  color: Theme.of(context).colorScheme.tertiary.withOpacity(0.3),
+                                  width: 1,
+                                ),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: Theme.of(context).colorScheme.tertiary.withOpacity(0.1),
+                                    blurRadius: 3,
+                                    offset: const Offset(0, 1),
                                   ),
                                 ],
                               ),
-                              trailing: Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                                decoration: BoxDecoration(
-                                  color: Theme.of(context).colorScheme.tertiary.withOpacity(0.1),
-                                  borderRadius: BorderRadius.circular(20),
-                                ),
-                                child: Text(
-                                  '+${Currencies.symbols[_selectedCurrency] ?? ''}${income.amount.toStringAsFixed(2)}',
-                                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                                        fontWeight: FontWeight.bold,
-                                        color: Theme.of(context).colorScheme.tertiary,
-                                      ),
-                                ),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                crossAxisAlignment: CrossAxisAlignment.end,
+                                children: [
+                                  Text(
+                                    '+${Currencies.symbols[_selectedCurrency] ?? '\$'}${income.amount.toStringAsFixed(2)}',
+                                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                                      fontWeight: FontWeight.w700,
+                                      color: Theme.of(context).colorScheme.tertiary,
+                                      letterSpacing: 0.3,
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
-                          ),
-                        );
+                        ));
                       },
                     ),
                   );
@@ -558,16 +671,19 @@ class _IncomeScreenState extends State<IncomeScreen> {
       ),
       floatingActionButton: _isSelectionMode
           ? null
-          : FloatingActionButton(
+          : Enhanced3DFloatingActionButton(
               onPressed: () {
                 Navigator.of(context)
                     .push(
-                      MaterialPageRoute(
-                        builder: (_) => const AddEditIncomeScreen(),
-                      ),
-                    )
+                  MaterialPageRoute(
+                    builder: (_) => const AddEditIncomeScreen(),
+                  ),
+                )
                     .then((_) => _loadIncomes());
               },
+              tooltip: 'Add Income',
+              backgroundColor: Theme.of(context).colorScheme.primary,
+              elevation: 16,
               child: const Icon(Icons.add),
             ),
     );

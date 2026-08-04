@@ -1,14 +1,18 @@
 import 'package:cash_notes/core/widgets/date_picker_dialogs.dart';
+import 'package:cash_notes/core/widgets/enhanced_3d_components.dart';
+import 'package:cash_notes/core/theme/app_theme.dart';
 
 import '../bloc/expense_bloc.dart';
 import 'add_edit_expense_screen.dart';
+import 'expense_detail_screen.dart';
 import '../widgets/expense_list_item.dart';
 import '../widgets/expense_filter_widget.dart';
 import '../../../../core/localization/app_localizations.dart';
 import '../../../../core/services/settings_service.dart';
 import '../../../../core/constants/currencies.dart';
-import '../../../../core/database/database_helper.dart';
+import '../../../../core/database/database_manager.dart';
 import '../../../../core/widgets/custom_app_bar.dart';
+import '../../../../core/widgets/summary_card.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -26,7 +30,7 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
   String? _selectedAccount;
   FilterType _selectedFilter = FilterType.month;
   DateTimeRange? _dateRange;
-  Set<int> _selectedItems = {};
+  final Set<int> _selectedItems = {};
   bool _isSelectionMode = false;
 
   @override
@@ -40,7 +44,7 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
 
   void _loadData() async {
     final currency = await SettingsService.getCurrency();
-    final accounts = await DatabaseHelper.instance.readAllAccounts();
+    final accounts = await DatabaseManager().accountsDatabaseHelper.readAllAccounts();
     setState(() {
       _selectedCurrency = currency;
       _accounts = accounts;
@@ -55,9 +59,9 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
     for (final account in _accounts) {
       totalBalance += account['balance'] ?? 0.0;
       totalIncome +=
-          await DatabaseHelper.instance.getAccountIncome(account['id']);
+          await DatabaseManager().accountsDatabaseHelper.getAccountIncome(account['id']);
       totalExpenses +=
-          await DatabaseHelper.instance.getAccountExpenses(account['id']);
+          await DatabaseManager().accountsDatabaseHelper.getAccountExpenses(account['id']);
     }
 
     return {
@@ -72,12 +76,12 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
     final accountId = int.parse(_selectedAccount!);
     final account = _accounts.firstWhere((acc) => acc['id'] == accountId);
     final initialBalance = account['balance'] ?? 0.0;
-    final income = await DatabaseHelper.instance.getAccountIncome(accountId);
+    final income = await DatabaseManager().accountsDatabaseHelper.getAccountIncome(accountId);
     final totalBalance = initialBalance + income;
 
     double spent;
     if (_dateRange != null) {
-      final expenses = await DatabaseHelper.instance
+      final expenses = await DatabaseManager().expensesDatabaseHelper
           .getExpensesByDateRangeAndAccount(
               _dateRange!.start, _dateRange!.end, accountId);
       spent = expenses.fold<double>(
@@ -85,7 +89,7 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
         (sum, expense) => sum + ((expense['amount'] ?? 0.0) as double),
       );
     } else {
-      spent = await DatabaseHelper.instance.getAccountExpenses(accountId);
+      spent = await DatabaseManager().accountsDatabaseHelper.getAccountExpenses(accountId);
     }
 
     return {
@@ -202,6 +206,26 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
     });
   }
 
+  void _selectAllItems() {
+    if (context.read<ExpenseBloc>().state is! ExpenseLoaded) return;
+    
+    final state = context.read<ExpenseBloc>().state as ExpenseLoaded;
+    final allItemsSelected = _selectedItems.length == state.expenses.length;
+    
+    setState(() {
+      if (allItemsSelected) {
+        // Deselect all
+        _selectedItems.clear();
+      } else {
+        // Select all
+        _selectedItems.clear();
+        for (var expense in state.expenses) {
+          _selectedItems.add(expense.id!);
+        }
+      }
+    });
+  }
+
   Future<void> _selectDateRange() async {
     final picked = await showAdaptiveDateRangePicker(
       context,
@@ -224,10 +248,8 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
   }
 
   Widget _buildSummaryContent() {
-    // Create the summary content with translucent/transient styling
-    Widget summaryContent;
     if (_selectedAccount == null || _accounts.isEmpty) {
-      summaryContent = FutureBuilder<Map<String, double>>(
+      return FutureBuilder<Map<String, double>>(
         future: _getAllAccountsSummary(),
         builder: (context, snapshot) {
           if (snapshot.hasData) {
@@ -235,138 +257,40 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
             final totalBalance = data['totalBalance'] ?? 0.0;
             final totalExpenses = data['totalExpenses'] ?? 0.0;
             final remaining = totalBalance - totalExpenses;
-            final currency =
-                _accounts.isNotEmpty ? _accounts.first['currency'] : 'AFN';
+            final currency = _accounts.isNotEmpty ? _accounts.first['currency'] : 'AFN';
 
-            return Container(
-              padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(
-                color: Theme.of(context)
-                    .appBarTheme
-                    .backgroundColor
-                    ?.withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(
-                  color: Theme.of(context).dividerColor.withValues(alpha: 0.1),
-                  width: 0.5,
+            return SummaryCard(
+              items: [
+                SummaryItem(
+                  label: AppLocalizations.of(context)?.translate('total_balance') ?? 'Total Balance',
+                  value: '${Currencies.symbols[currency]}${totalBalance.toStringAsFixed(2)}',
                 ),
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                children: [
-                  Expanded(
-                    child: Column(
-                      children: [
-                        Text(
-                            AppLocalizations.of(context)
-                                    ?.translate('total_balance') ??
-                                'Total Balance',
-                            style: TextStyle(
-                                color: Theme.of(context)
-                                    .colorScheme
-                                    .onSurfaceVariant,
-                                fontSize: 14,
-                                fontWeight: FontWeight.w500)),
-                        const SizedBox(height: 4),
-                        Text(
-                            '${Currencies.symbols[currency]}${totalBalance.toStringAsFixed(2)}',
-                            style: TextStyle(
-                                color: Theme.of(context).colorScheme.onSurface,
-                                fontSize: 12,
-                                fontWeight: FontWeight.bold)),
-                      ],
-                    ),
-                  ),
-                  Container(
-                    width: 1,
-                    height: 35,
-                    color:
-                        Theme.of(context).dividerColor.withValues(alpha: 0.3),
-                  ),
-                  Expanded(
-                    child: Column(
-                      children: [
-                        Text(
-                            AppLocalizations.of(context)?.translate('spent') ??
-                                'Spent',
-                            style: TextStyle(
-                                color: Theme.of(context)
-                                    .colorScheme
-                                    .onSurfaceVariant,
-                                fontSize: 14,
-                                fontWeight: FontWeight.w500)),
-                        const SizedBox(height: 4),
-                        Text(
-                            '${Currencies.symbols[currency]}${totalExpenses.toStringAsFixed(2)}',
-                            style: TextStyle(
-                                color: Theme.of(context).colorScheme.error,
-                                fontSize: 12,
-                                fontWeight: FontWeight.bold)),
-                      ],
-                    ),
-                  ),
-                  Container(
-                    width: 1,
-                    height: 35,
-                    color:
-                        Theme.of(context).dividerColor.withValues(alpha: 0.3),
-                  ),
-                  Expanded(
-                    child: Column(
-                      children: [
-                        Text(
-                            AppLocalizations.of(context)
-                                    ?.translate('remaining') ??
-                                'Remaining',
-                            style: TextStyle(
-                                color: Theme.of(context)
-                                    .colorScheme
-                                    .onSurfaceVariant,
-                                fontSize: 14,
-                                fontWeight: FontWeight.w500)),
-                        const SizedBox(height: 4),
-                        Text(
-                            '${Currencies.symbols[currency]}${remaining.toStringAsFixed(2)}',
-                            style: TextStyle(
-                                color: remaining >= 0
-                                    ? Theme.of(context).colorScheme.tertiary
-                                    : Theme.of(context).colorScheme.error,
-                                fontSize: 12,
-                                fontWeight: FontWeight.bold)),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
+                SummaryItem(
+                  label: AppLocalizations.of(context)?.translate('spent') ?? 'Spent',
+                  value: '${Currencies.symbols[currency]}${totalExpenses.toStringAsFixed(2)}',
+                  valueColor: Theme.of(context).colorScheme.error,
+                ),
+                SummaryItem(
+                  label: AppLocalizations.of(context)?.translate('remaining') ?? 'Remaining',
+                  value: '${Currencies.symbols[currency]}${remaining.toStringAsFixed(2)}',
+                  valueColor: remaining >= 0 
+                    ? Theme.of(context).colorScheme.tertiary 
+                    : Theme.of(context).colorScheme.error,
+                ),
+              ],
             );
           }
-          return Container(
-            padding: const EdgeInsets.all(8),
-            decoration: BoxDecoration(
-              color: Theme.of(context)
-                  .appBarTheme
-                  .backgroundColor
-                  ?.withValues(alpha: 0.2),
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(
-                color: Theme.of(context).dividerColor.withValues(alpha: 0.3),
-                width: 0.5,
-              ),
-            ),
-            child: Center(
-              child: SizedBox(
-                  width: 20,
-                  height: 20,
-                  child: CircularProgressIndicator(
-                      valueColor: AlwaysStoppedAnimation<Color>(
-                          Theme.of(context).colorScheme.primary),
-                      strokeWidth: 2)),
+          return const Center(
+            child: SizedBox(
+              width: 20,
+              height: 20,
+              child: CircularProgressIndicator(strokeWidth: 2),
             ),
           );
         },
       );
     } else {
-      summaryContent = FutureBuilder<Map<String, double>>(
+      return FutureBuilder<Map<String, double>>(
         future: _getAccountSummary(),
         builder: (context, snapshot) {
           if (snapshot.hasData) {
@@ -374,357 +298,245 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
             final totalBalance = data['totalBalance'] ?? 0.0;
             final spentAmount = data['spent'] ?? 0.0;
             final remaining = totalBalance - spentAmount;
-            final account = _accounts
-                .firstWhere((acc) => acc['id'].toString() == _selectedAccount);
+            final account = _accounts.firstWhere((acc) => acc['id'].toString() == _selectedAccount);
             final currency = account['currency'];
-            return Container(
-              padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(
-                color: Theme.of(context)
-                    .appBarTheme
-                    .backgroundColor
-                    ?.withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(
-                  color: Theme.of(context).dividerColor.withValues(alpha: 0.3),
-                  width: 0.5,
+
+            return SummaryCard(
+              items: [
+                SummaryItem(
+                  label: AppLocalizations.of(context)?.translate('total_balance') ?? 'Total Balance',
+                  value: '${Currencies.symbols[currency]}${totalBalance.toStringAsFixed(2)}',
                 ),
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                children: [
-                  Expanded(
-                    child: Column(
-                      children: [
-                        Text(
-                            AppLocalizations.of(context)
-                                    ?.translate('total_balance') ??
-                                'Total Balance',
-                            style: TextStyle(
-                                color: Theme.of(context)
-                                    .colorScheme
-                                    .onSurfaceVariant,
-                                fontSize: 14,
-                                fontWeight: FontWeight.w500)),
-                        const SizedBox(height: 4),
-                        Text(
-                            '${Currencies.symbols[currency]}${totalBalance.toStringAsFixed(2)}',
-                            style: TextStyle(
-                                color: Theme.of(context).colorScheme.onSurface,
-                                fontSize: 12,
-                                fontWeight: FontWeight.bold)),
-                      ],
-                    ),
-                  ),
-                  Container(
-                    width: 1,
-                    height: 35,
-                    color:
-                        Theme.of(context).dividerColor.withValues(alpha: 0.3),
-                  ),
-                  Expanded(
-                    child: Column(
-                      children: [
-                        Text(
-                            AppLocalizations.of(context)?.translate('spent') ??
-                                'Spent',
-                            style: TextStyle(
-                                color: Theme.of(context)
-                                    .colorScheme
-                                    .onSurfaceVariant,
-                                fontSize: 14,
-                                fontWeight: FontWeight.w500)),
-                        const SizedBox(height: 4),
-                        Text(
-                            '${Currencies.symbols[currency]}${spentAmount.toStringAsFixed(2)}',
-                            style: TextStyle(
-                                color: Theme.of(context).colorScheme.error,
-                                fontSize: 12,
-                                fontWeight: FontWeight.bold)),
-                      ],
-                    ),
-                  ),
-                  Container(
-                    width: 1,
-                    height: 35,
-                    color:
-                        Theme.of(context).dividerColor.withValues(alpha: 0.3),
-                  ),
-                  Expanded(
-                    child: Column(
-                      children: [
-                        Text(
-                            AppLocalizations.of(context)
-                                    ?.translate('remaining') ??
-                                'Remaining',
-                            style: TextStyle(
-                                color: Theme.of(context)
-                                    .colorScheme
-                                    .onSurfaceVariant,
-                                fontSize: 14,
-                                fontWeight: FontWeight.w500)),
-                        const SizedBox(height: 4),
-                        Text(
-                            '${Currencies.symbols[currency]}${remaining.toStringAsFixed(2)}',
-                            style: TextStyle(
-                                color: remaining >= 0
-                                    ? Theme.of(context).colorScheme.tertiary
-                                    : Theme.of(context).colorScheme.error,
-                                fontSize: 12,
-                                fontWeight: FontWeight.bold)),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
+                SummaryItem(
+                  label: AppLocalizations.of(context)?.translate('spent') ?? 'Spent',
+                  value: '${Currencies.symbols[currency]}${spentAmount.toStringAsFixed(2)}',
+                  valueColor: Theme.of(context).colorScheme.error,
+                ),
+                SummaryItem(
+                  label: AppLocalizations.of(context)?.translate('remaining') ?? 'Remaining',
+                  value: '${Currencies.symbols[currency]}${remaining.toStringAsFixed(2)}',
+                  valueColor: remaining >= 0 
+                    ? Theme.of(context).colorScheme.tertiary 
+                    : Theme.of(context).colorScheme.error,
+                ),
+              ],
             );
           }
-          return Container(
-            padding: const EdgeInsets.all(8),
-            decoration: BoxDecoration(
-              color: Theme.of(context)
-                  .appBarTheme
-                  .backgroundColor
-                  ?.withValues(alpha: 0.2),
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(
-                color: Theme.of(context).dividerColor.withValues(alpha: 0.3),
-                width: 0.5,
-              ),
-            ),
-            child: Center(
-              child: SizedBox(
-                  width: 20,
-                  height: 20,
-                  child: CircularProgressIndicator(
-                      valueColor: AlwaysStoppedAnimation<Color>(
-                          Theme.of(context).colorScheme.primary),
-                      strokeWidth: 2)),
+          return const Center(
+            child: SizedBox(
+              width: 20,
+              height: 20,
+              child: CircularProgressIndicator(strokeWidth: 2),
             ),
           );
         },
       );
     }
-
-    return summaryContent;
   }
 
   Widget _buildFilterContent() {
-    // Create the filter content with translucent/transient styling as a proper card
-    Widget filterContent = Container(
-      margin: const EdgeInsets.all(5),
-      decoration: BoxDecoration(
-        color: Theme.of(context).cardColor.withValues(alpha: 0.2),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: Theme.of(context).dividerColor.withValues(alpha: 0.3),
-          width: 0.5,
-        ),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 12),
-        child: Row(
-          children: [
-            // ACCOUNT FILTER
-            Expanded(
-              flex: 1, // 👈 Equal width for both filters
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 2),
-                constraints: const BoxConstraints(minWidth: 160),
-                child: DropdownButtonFormField<String>(
-                  value: _selectedAccount,
-                  decoration: InputDecoration(
-                    labelText:
-                        AppLocalizations.of(context)?.translate('account') ??
-                            'Account',
-                    prefixIcon: Icon(Icons.account_balance_wallet,
-                        size: 18, color: Theme.of(context).colorScheme.primary),
-                    contentPadding:
-                        const EdgeInsets.symmetric(horizontal: 6, vertical: 12),
-                    isDense: true,
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(8),
-                      borderSide: BorderSide(
-                          color: Theme.of(context)
-                              .dividerColor
-                              .withValues(alpha: 0.3),
-                          width: 0.5),
-                    ),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(8),
-                      borderSide: BorderSide(
-                          color: Theme.of(context)
-                              .dividerColor
-                              .withValues(alpha: 0.3),
-                          width: 0.5),
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(8),
-                      borderSide: BorderSide(
-                          color: Theme.of(context).colorScheme.primary,
-                          width: 1),
-                    ),
-                    labelStyle: TextStyle(
-                        fontSize: 12,
-                        color: Theme.of(context).colorScheme.onSurfaceVariant),
+    // Create the filter content with ultra-compact styling
+    return Container(
+      padding: const EdgeInsets.all(8),
+      child: Row(
+        children: [
+          // ACCOUNT FILTER
+          Expanded(
+            flex: 1,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 4), // Ultra-compact (reduced from 6 to 4)
+              constraints: const BoxConstraints(minWidth: 140), // Reduced from 160 to 140
+              child: DropdownButtonFormField<String>(
+                initialValue: _selectedAccount,
+                decoration: InputDecoration(
+                  labelText:
+                      AppLocalizations.of(context)?.translate('account') ??
+                          'Account',
+                  prefixIcon: Icon(Icons.account_balance_wallet,
+                      size: 16, color: Theme.of(context).colorScheme.primary), // Reduced from 18 to 16
+                  contentPadding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 12), // Ultra-compact
+                  isDense: true,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(10), // Reduced from 12 to 10
+                    borderSide: BorderSide(
+                        color: Theme.of(context)
+                            .dividerColor
+                            .withOpacity(0.3),
+                        width: 0.5), // Reduced from 1 to 0.5
                   ),
-                  dropdownColor: Theme.of(context).scaffoldBackgroundColor,
-                  iconEnabledColor: Theme.of(context).colorScheme.primary,
-                  style: TextStyle(
-                      color: Theme.of(context).colorScheme.onSurface,
-                      fontSize: 12),
-                  isExpanded: true,
-                  items: [
-                    DropdownMenuItem(
-                      value: null,
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(10), // Reduced from 12 to 10
+                    borderSide: BorderSide(
+                        color: Theme.of(context)
+                            .dividerColor
+                            .withOpacity(0.3),
+                        width: 0.5), // Reduced from 1 to 0.5
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(10), // Reduced from 12 to 10
+                    borderSide: BorderSide(color: Theme.of(context).colorScheme.primary, width: 1.5), // Reduced from 2 to 1.5
+                  ),
+                  labelStyle: TextStyle(
+                      fontSize: 11, // Reduced from 12 to 11
+                      color: Theme.of(context).colorScheme.onSurfaceVariant),
+                ),
+                dropdownColor: Theme.of(context).scaffoldBackgroundColor,
+                iconEnabledColor: Theme.of(context).colorScheme.primary,
+                style: TextStyle(
+                    color: Theme.of(context).colorScheme.onSurface,
+                    fontSize: 11), // Reduced from 12 to 11
+                isExpanded: true,
+                items: [
+                  DropdownMenuItem(
+                    value: null,
+                    child: Text(
+                      AppLocalizations.of(context)
+                              ?.translate('all_accounts') ??
+                          'All Accounts',
+                      style: TextStyle(
+                          fontSize: 11, // Reduced from 12 to 11
+                          color: Theme.of(context).colorScheme.onSurface),
+                    ),
+                  ),
+                  ..._accounts.map(
+                    (account) => DropdownMenuItem(
+                      value: account['id'].toString(),
                       child: Text(
-                        AppLocalizations.of(context)
-                                ?.translate('all_accounts') ??
-                            'All Accounts',
+                        account['name'],
                         style: TextStyle(
-                            fontSize: 12,
+                            fontSize: 11, // Reduced from 12 to 11
                             color: Theme.of(context).colorScheme.onSurface),
                       ),
                     ),
-                    ..._accounts.map(
-                      (account) => DropdownMenuItem(
-                        value: account['id'].toString(),
-                        child: Text(
-                          account['name'],
-                          style: TextStyle(
-                              fontSize: 12,
-                              color: Theme.of(context).colorScheme.onSurface),
-                        ),
-                      ),
-                    ),
-                  ],
-                  onChanged: (value) {
-                    setState(() => _selectedAccount = value);
-                    if (value == null) {
-                      context.read<ExpenseBloc>().add(LoadExpenses());
-                    } else {
-                      context
-                          .read<ExpenseBloc>()
-                          .add(LoadExpensesByAccount(int.parse(value)));
-                    }
-                  },
-                ),
-              ),
-            ),
-
-            const SizedBox(width: 8),
-
-            // TIME FILTER
-            Expanded(
-              flex: 1, // 👈 Equal width for both filters
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 4),
-                constraints: const BoxConstraints(minWidth: 160),
-                child: DropdownButtonFormField<FilterType>(
-                  value: _selectedFilter,
-                  decoration: InputDecoration(
-                    labelText: AppLocalizations.of(context)
-                            ?.translate('filter_by_time') ??
-                        'Time',
-                    prefixIcon: Icon(Icons.access_time,
-                        size: 18, color: Theme.of(context).colorScheme.primary),
-                    contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 12, vertical: 12),
-                    isDense: true,
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(8),
-                      borderSide: BorderSide(
-                          color: Theme.of(context)
-                              .dividerColor
-                              .withValues(alpha: 0.3),
-                          width: 0.5),
-                    ),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(8),
-                      borderSide: BorderSide(
-                          color: Theme.of(context)
-                              .dividerColor
-                              .withValues(alpha: 0.3),
-                          width: 0.5),
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(8),
-                      borderSide: BorderSide(
-                          color: Theme.of(context).colorScheme.primary,
-                          width: 1),
-                    ),
-                    labelStyle: TextStyle(
-                        fontSize: 12,
-                        color: Theme.of(context).colorScheme.onSurfaceVariant),
                   ),
-                  dropdownColor: Theme.of(context).scaffoldBackgroundColor,
-                  iconEnabledColor: Theme.of(context).colorScheme.primary,
-                  style: TextStyle(
-                      color: Theme.of(context).colorScheme.onSurface,
-                      fontSize: 12),
-                  isExpanded: true,
-                  items: FilterType.values.map((filter) {
-                    return DropdownMenuItem(
-                      value: filter,
-                      child: Text(
-                        _getFilterDisplayName(filter),
-                        style: TextStyle(
-                            fontSize: 12,
-                            color: Theme.of(context).colorScheme.onSurface),
-                      ),
-                    );
-                  }).toList(),
-                  onChanged: (FilterType? value) {
-                    if (value != null) {
-                      setState(() => _selectedFilter = value);
-                      if (value == FilterType.custom) {
-                        _selectDateRange();
-                      } else {
-                        setState(() => _dateRange = null);
-                        final accountId = _selectedAccount != null
-                            ? int.parse(_selectedAccount!)
-                            : null;
-                        context.read<ExpenseBloc>().add(FilterExpensesEvent(
-                            value, null,
-                            accountId: accountId));
-                      }
-                    }
-                  },
-                ),
-              ),
-            ),
-
-            // CLEAR BUTTON (if date range is active)
-            if (_dateRange != null) ...[
-              const SizedBox(width: 8),
-              IconButton(
-                onPressed: () {
-                  setState(() {
-                    _dateRange = null;
-                    _selectedFilter = FilterType.month;
-                  });
-                  final accountId = _selectedAccount != null
-                      ? int.parse(_selectedAccount!)
-                      : null;
-                  context.read<ExpenseBloc>().add(FilterExpensesEvent(
-                      FilterType.month, null,
-                      accountId: accountId));
+                ],
+                onChanged: (value) {
+                  setState(() => _selectedAccount = value);
+                  if (value == null) {
+                    context.read<ExpenseBloc>().add(LoadExpenses());
+                  } else {
+                    context
+                        .read<ExpenseBloc>()
+                        .add(LoadExpensesByAccount(int.parse(value)));
+                  }
                 },
-                icon: Icon(Icons.clear,
-                    size: 18,
-                    color: Theme.of(context).colorScheme.onSurfaceVariant),
-                tooltip: 'Clear date range',
-                padding: const EdgeInsets.all(8),
-                constraints:
-                    const BoxConstraints.tightFor(width: 32, height: 32),
               ),
-            ],
+            ),
+          ),
+
+          const SizedBox(width: 8), // Reduced from 12 to 8
+
+          // TIME FILTER
+          Expanded(
+            flex: 1,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 2), // Ultra-compact (reduced from 4 to 2)
+              constraints: const BoxConstraints(minWidth: 140), // Reduced from 160 to 140
+              child: DropdownButtonFormField<FilterType>(
+                initialValue: _selectedFilter,
+                decoration: InputDecoration(
+                  labelText: AppLocalizations.of(context)
+                          ?.translate('filter_by_time') ??
+                      'Time',
+                  prefixIcon: Icon(Icons.access_time,
+                      size: 16, color: Theme.of(context).colorScheme.primary), // Reduced from 18 to 16
+                  contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 8, vertical: 12), // Ultra-compact
+                  isDense: true,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(10), // Reduced from 12 to 10
+                    borderSide: BorderSide(
+                        color: Theme.of(context)
+                            .dividerColor
+                            .withOpacity(0.3),
+                        width: 0.5), // Reduced from 1 to 0.5
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(10), // Reduced from 12 to 10
+                    borderSide: BorderSide(
+                        color: Theme.of(context)
+                            .dividerColor
+                            .withOpacity(0.3),
+                        width: 0.5), // Reduced from 1 to 0.5
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(10), // Reduced from 12 to 10
+                    borderSide: BorderSide(color: Theme.of(context).colorScheme.primary, width: 1.5), // Reduced from 2 to 1.5
+                  ),
+                  labelStyle: TextStyle(
+                      fontSize: 11, // Reduced from 12 to 11
+                      color: Theme.of(context).colorScheme.onSurfaceVariant),
+                ),
+                dropdownColor: Theme.of(context).scaffoldBackgroundColor,
+                iconEnabledColor: Theme.of(context).colorScheme.primary,
+                style: TextStyle(
+                    color: Theme.of(context).colorScheme.onSurface,
+                    fontSize: 11), // Reduced from 12 to 11
+                isExpanded: true,
+                items: FilterType.values.map((filter) {
+                  return DropdownMenuItem(
+                    value: filter,
+                    child: Text(
+                      _getFilterDisplayName(filter),
+                      style: TextStyle(
+                          fontSize: 11, // Reduced from 12 to 11
+                          color: Theme.of(context).colorScheme.onSurface),
+                    ),
+                  );
+                }).toList(),
+                onChanged: (FilterType? value) {
+                  if (value != null) {
+                    setState(() => _selectedFilter = value);
+                    if (value == FilterType.custom) {
+                      _selectDateRange();
+                    } else {
+                      setState(() => _dateRange = null);
+                      final accountId = _selectedAccount != null
+                          ? int.parse(_selectedAccount!)
+                          : null;
+                      context.read<ExpenseBloc>().add(FilterExpensesEvent(
+                          value, null,
+                          accountId: accountId));
+                    }
+                  }
+                },
+              ),
+            ),
+          ),
+
+          // CLEAR BUTTON (if date range is active)
+          if (_dateRange != null) ...[
+            const SizedBox(width: 4), // Ultra-compact (reduced from 6 to 4)
+            Enhanced3DButton(
+              onPressed: () {
+                setState(() {
+                  _dateRange = null;
+                  _selectedFilter = FilterType.month;
+                });
+                final accountId = _selectedAccount != null
+                    ? int.parse(_selectedAccount!)
+                    : null;
+                context.read<ExpenseBloc>().add(FilterExpensesEvent(
+                    FilterType.month, null,
+                    accountId: accountId));
+              },
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Theme.of(context).colorScheme.errorContainer,
+                foregroundColor: Theme.of(context).colorScheme.onErrorContainer,
+                padding: const EdgeInsets.all(8), // Ultra-compact (reduced from 10 to 8)
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10), // Reduced from 12 to 10
+                ),
+              ),
+              child: Icon(Icons.clear,
+                  size: 14, // Ultra-compact (reduced from 16 to 14)
+                  color: Theme.of(context).colorScheme.onErrorContainer),
+            ),
           ],
-        ),
+        ],
       ),
     );
-
-    return filterContent;
   }
 
   @override
@@ -732,12 +544,27 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
     return Scaffold(
       appBar: _isSelectionMode
           ? AppBar(
-              title: Text('${_selectedItems.length} selected'),
+              title: Text('${_selectedItems.length} ${AppLocalizations.of(context)?.translate('selected') ?? 'selected'}'),
               leading: IconButton(
                 icon: const Icon(Icons.close),
                 onPressed: _exitSelectionMode,
               ),
               actions: [
+                IconButton(
+                  icon: Icon(
+                    context.read<ExpenseBloc>().state is ExpenseLoaded &&
+                            _selectedItems.length == (context.read<ExpenseBloc>().state as ExpenseLoaded).expenses.length &&
+                            (context.read<ExpenseBloc>().state as ExpenseLoaded).expenses.isNotEmpty
+                        ? Icons.deselect
+                        : Icons.select_all,
+                  ),
+                  onPressed: _selectAllItems,
+                  tooltip: context.read<ExpenseBloc>().state is ExpenseLoaded &&
+                          _selectedItems.length == (context.read<ExpenseBloc>().state as ExpenseLoaded).expenses.length &&
+                          (context.read<ExpenseBloc>().state as ExpenseLoaded).expenses.isNotEmpty
+                      ? 'Deselect All'
+                      : 'Select All',
+                ),
                 IconButton(
                   icon: const Icon(Icons.delete),
                   onPressed:
@@ -745,18 +572,41 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
                 ),
               ],
             )
-          : CustomAppBar(
-              title: AppLocalizations.of(context)?.translate('expenses') ??
-                  'Expenses',
-              summaryWidget:
-                  _buildSummaryContent(), // Only the summary part in the app bar
-              actions: [
-                // Statistics button removed as requested
-              ],
+          : PreferredSize(
+              preferredSize: const Size.fromHeight(kToolbarHeight + 160),
+              child: Transform.translate(
+                offset: const Offset(0, -10),
+                child: CustomAppBar(
+                  title: AppLocalizations.of(context)?.translate('expenses') ?? 'Expenses',
+                  summaryWidget: ConstrainedBox(
+                    constraints: const BoxConstraints(
+                      maxHeight: 150,
+                      minHeight: 100,
+                    ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Flexible(
+                          child: _buildSummaryContent(),
+                        ),
+                        const SizedBox(height: 6),
+                        Container(
+                          height: 1,
+                          margin: const EdgeInsets.symmetric(horizontal: 16),
+                          color: Colors.grey.withOpacity(0.3),
+                        ),
+                        const SizedBox(height: 6),
+                        Flexible(
+                          child: _buildFilterContent(),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
             ),
       body: Column(
         children: [
-          _buildFilterContent(), // Filter content stays at the top, not scrolling
           Expanded(
             child: BlocBuilder<ExpenseBloc, ExpenseState>(
               builder: (context, state) {
@@ -782,7 +632,7 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
                           ),
                           const SizedBox(height: 8),
                           Text(
-                            '${AppLocalizations.of(context)?.translate('tap_add_first') ?? 'Tap the + button to add your first'} ${AppLocalizations.of(context)?.translate('expenses')?.toLowerCase() ?? 'expense'}',
+                            '${AppLocalizations.of(context)?.translate('tap_add_first') ?? 'Tap the + button to add your first'} ${AppLocalizations.of(context)?.translate('expenses').toLowerCase() ?? 'expense'}',
                             style: Theme.of(context)
                                 .textTheme
                                 .bodyMedium
@@ -810,47 +660,35 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
                               _startSelectionMode(expense.id!);
                             }
                           },
-                          child: Container(
-                            margin: const EdgeInsets.symmetric(
-                                horizontal: 8, vertical: 2),
-                            decoration: isSelected
-                                ? BoxDecoration(
-                                    color: Theme.of(context)
-                                        .primaryColor
-                                        .withValues(alpha: 0.1),
-                                    borderRadius: BorderRadius.circular(8),
-                                  )
-                                : null,
-                            child: ExpenseListItem(
-                              expense: expense,
-                              isSelected: isSelected,
-                              isSelectionMode: _isSelectionMode,
-                              onTap: () {
-                                if (_isSelectionMode) {
-                                  _toggleSelection(expense.id!);
-                                } else {
-                                  Navigator.of(context)
-                                      .push(
-                                    MaterialPageRoute(
-                                      builder: (context) =>
-                                          AddEditExpenseScreen(
-                                              expense: expense),
-                                    ),
-                                  )
-                                      .then((_) {
-                                    if (_selectedAccount != null) {
-                                      context.read<ExpenseBloc>().add(
-                                          LoadExpensesByAccount(
-                                              int.parse(_selectedAccount!)));
-                                    } else {
-                                      context
-                                          .read<ExpenseBloc>()
-                                          .add(LoadExpenses());
-                                    }
-                                  });
-                                }
-                              },
-                            ),
+                          child: ExpenseListItem(
+                            expense: expense,
+                            isSelected: isSelected,
+                            isSelectionMode: _isSelectionMode,
+                            onTap: () {
+                              if (_isSelectionMode) {
+                                _toggleSelection(expense.id!);
+                              } else {
+                                Navigator.of(context)
+                                    .push(
+                                  MaterialPageRoute(
+                                    builder: (context) =>
+                                        ExpenseDetailScreen(
+                                            expense: expense),
+                                  ),
+                                )
+                                    .then((_) {
+                                  if (_selectedAccount != null) {
+                                    context.read<ExpenseBloc>().add(
+                                        LoadExpensesByAccount(
+                                            int.parse(_selectedAccount!)));
+                                  } else {
+                                    context
+                                        .read<ExpenseBloc>()
+                                        .add(LoadExpenses());
+                                  }
+                                });
+                              }
+                            },
                           ),
                         );
                       },
@@ -872,7 +710,7 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
       ),
       floatingActionButton: _isSelectionMode
           ? null
-          : FloatingActionButton(
+          : Enhanced3DFloatingActionButton(
               onPressed: () {
                 Navigator.of(context)
                     .push(
@@ -884,6 +722,9 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
                   context.read<ExpenseBloc>().add(LoadExpenses());
                 });
               },
+              tooltip: 'Add Expense',
+              backgroundColor: Theme.of(context).colorScheme.primary,
+              elevation: 16,
               child: const Icon(Icons.add),
             ),
     );

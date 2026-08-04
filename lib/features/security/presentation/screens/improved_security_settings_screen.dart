@@ -2,10 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:local_auth/local_auth.dart';
 import 'package:cash_notes/core/services/enterprise_security_service.dart';
 import 'package:cash_notes/core/utils/device_capabilities.dart';
-import 'package:cash_notes/core/widgets/enhanced_pin_lock.dart';
 import 'package:cash_notes/core/widgets/fixed_pin_lock.dart';
 import 'package:cash_notes/core/widgets/password_reset_dialog.dart';
-import 'package:cash_notes/core/localization/app_localizations.dart';
 
 class ImprovedSecuritySettingsScreen extends StatefulWidget {
   final Function(Locale)? setLocale;
@@ -26,7 +24,7 @@ class _ImprovedSecuritySettingsScreenState extends State<ImprovedSecuritySetting
   bool _lockAfterTimeout = false;
   int _timeoutDuration = 300; // 5 minutes in seconds
   bool _hasBackupPassword = false;
-  String _backupPassword = '';
+  final String _backupPassword = '';
   
   // Device capability detection
   BiometricSupport? _biometricSupport;

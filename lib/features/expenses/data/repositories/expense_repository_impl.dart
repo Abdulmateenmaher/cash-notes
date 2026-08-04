@@ -1,5 +1,4 @@
 import 'package:cash_notes/core/database/expenses_database_helper.dart';
-import 'package:cash_notes/features/expenses/data/models/expense_model.dart';
 import 'package:cash_notes/features/expenses/domain/entities/expense.dart';
 import 'package:cash_notes/features/expenses/domain/repositories/expense_repository.dart';
 

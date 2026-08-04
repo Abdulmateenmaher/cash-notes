@@ -2,7 +2,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:cash_notes/core/services/enterprise_security_service.dart';
 import 'package:cash_notes/core/widgets/pin_lock.dart';
-import 'package:cash_notes/core/widgets/pattern_lock.dart';
 import 'package:cash_notes/core/localization/app_localizations.dart';
 
 class LockManager {
@@ -54,8 +53,6 @@ class LockManager {
     switch (lockType) {
       case 'pin':
         return await _showPINLock(context);
-      case 'pattern':
-        return await _showPatternLock(context);
       case 'biometric':
         return await _securityService.authenticateWithBiometrics(context);
       default:
@@ -76,44 +73,6 @@ class LockManager {
             completer.complete(result);
             if (result) {
               Navigator.pop(context);
-            }
-          },
-        ),
-        fullscreenDialog: true,
-      ),
-    );
-
-    return completer.future;
-  }
-
-  /// Show pattern lock screen
-  Future<bool> _showPatternLock(BuildContext context) async {
-    final completer = Completer<bool>();
-    
-    await Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (context) => PatternLockScreen(
-          isNewPattern: false,
-          onPatternCompleted: (pattern) async {
-            final isValid = await _securityService.verifyPattern(pattern);
-            if (isValid) {
-              _securityService.clearFailedAttempts('pattern');
-              completer.complete(true);
-              Navigator.pop(context);
-            } else {
-              await _securityService.recordFailedAttempt('pattern');
-              completer.complete(false);
-              if (context.mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(
-                      AppLocalizations.of(context)?.translate('incorrect_pattern') ?? 
-                      'Incorrect pattern'
-                    ),
-                  ),
-                );
-              }
             }
           },
         ),

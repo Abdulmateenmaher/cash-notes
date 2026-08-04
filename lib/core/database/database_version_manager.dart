@@ -10,11 +10,13 @@ class DatabaseVersionManager {
     MigrationStep(version: 6, description: 'Added start_date and end_date to accounts'),
     MigrationStep(version: 7, description: 'Added is_deleted columns for soft delete'),
     MigrationStep(version: 8, description: 'Added timestamps'),
+    MigrationStep(version: 9, description: 'Added account_types table'),
+    MigrationStep(version: 10, description: 'Added transaction_type to account_types and created static types'),
   ];
 
   /// Return the latest version
   static int getCurrentVersion() {
-    return initialVersion + migrationSteps.length; // This returns 8
+    return initialVersion + migrationSteps.length; // This returns 9
   }
 
   /// Get all migration steps that need to be applied from a given version

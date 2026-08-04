@@ -1,9 +1,5 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:dartz/dartz.dart';
-import 'package:equatable/equatable.dart';
-import 'package:cash_notes/core/error/failures.dart';
 import 'package:cash_notes/core/usecases/usecase.dart';
-import '../../domain/entities/CategoryEntity.dart';
 import '../../domain/usecases/add_category.dart';
 import '../../domain/usecases/delete_category.dart';
 import '../../domain/usecases/get_all_categories.dart';

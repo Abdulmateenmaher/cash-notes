@@ -1,11 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:cash_notes/core/bloc/settings/settings_bloc.dart';
-import 'package:cash_notes/core/bloc/settings/settings_event.dart';
 import 'package:cash_notes/core/bloc/settings/settings_state.dart';
 import 'package:cash_notes/core/services/enterprise_security_service.dart';
 import 'package:cash_notes/core/widgets/pin_lock.dart';
-import 'package:cash_notes/core/widgets/pattern_lock.dart';
 import 'package:cash_notes/core/localization/app_localizations.dart';
 
 class EnterpriseSecuritySettingsScreen extends StatefulWidget {
@@ -53,67 +51,52 @@ class _EnterpriseSecuritySettingsScreenState extends State<EnterpriseSecuritySet
     await _securityService.setLockEnabled(value);
   }
 
-  Future<void> _setLockType(String type) async {
+Future<void> _setLockType(String type) async {
     setState(() {
       _lockType = type;
     });
 
     await _securityService.setLockType(type);
     
-    // If setting to PIN or Pattern, show setup screen
+    // If setting to PIN, show setup screen
     if (type == 'pin' && context.mounted) {
       await _setupPIN();
-    } else if (type == 'pattern' && context.mounted) {
-      await _setupPattern();
     }
   }
 
-  Future<void> _setupPIN() async {
-    final result = await Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (context) => PINLockScreen(
-          isNewPIN: true,
-          onAuthenticationResult: (result) {
-            Navigator.pop(context, result);
-          },
-        ),
+Future<void> _setupPIN() async {
+  final result = await Navigator.push(
+    context,
+    MaterialPageRoute(
+      builder: (context) => PINLockScreen(
+        isNewPIN: true,
+        onAuthenticationResult: (result) {
+          Navigator.pop(context, result);
+        },
+        onPinValidated: (pin) {
+          // Validate PIN length (4-20 characters)
+          if (pin.length < 4 || pin.length > 20) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text('PIN must be between 4 and 20 characters long.'),
+              ),
+            );
+            return false;
+          }
+          return true;
+        },
       ),
-    );
+    ),
+  );
 
-    if (result != true) {
-      // Reset to previous lock type if setup failed
-      setState(() {
-        _lockType = _securityService.getLockType();
-      });
-    }
+  if (result != true) {
+    // Reset to previous lock type if setup failed
+    setState(() {
+      _lockType = _securityService.getLockType();
+    });
   }
+}
 
-  Future<void> _setupPattern() async {
-    String? newPattern;
-    
-    await Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (context) => PatternLockScreen(
-          isNewPattern: true,
-          onPatternCompleted: (pattern) {
-            newPattern = pattern;
-            Navigator.pop(context);
-          },
-        ),
-      ),
-    );
-
-    if (newPattern != null) {
-      await _securityService.savePattern(newPattern!);
-    } else {
-      // Reset to previous lock type if setup failed
-      setState(() {
-        _lockType = _securityService.getLockType();
-      });
-    }
-  }
 
   Future<void> _toggleLockOnResume(bool value) async {
     setState(() {
@@ -208,16 +191,10 @@ class _EnterpriseSecuritySettingsScreenState extends State<EnterpriseSecuritySet
                                   AppLocalizations.of(context)?.translate('none') ?? 'None',
                                 ),
                               ),
-                              DropdownMenuItem(
+DropdownMenuItem(
                                 value: 'pin',
                                 child: Text(
                                   AppLocalizations.of(context)?.translate('pin') ?? 'PIN',
-                                ),
-                              ),
-                              DropdownMenuItem(
-                                value: 'pattern',
-                                child: Text(
-                                  AppLocalizations.of(context)?.translate('pattern') ?? 'Pattern',
                                 ),
                               ),
                               DropdownMenuItem(
@@ -324,12 +301,10 @@ class _EnterpriseSecuritySettingsScreenState extends State<EnterpriseSecuritySet
     );
   }
 
-  String _getLockTypeDisplayName(String lockType) {
+String _getLockTypeDisplayName(String lockType) {
     switch (lockType) {
       case 'pin':
         return AppLocalizations.of(context)?.translate('pin') ?? 'PIN';
-      case 'pattern':
-        return AppLocalizations.of(context)?.translate('pattern') ?? 'Pattern';
       case 'biometric':
         return AppLocalizations.of(context)?.translate('biometric') ?? 'Biometric';
       default:

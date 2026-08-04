@@ -1,5 +1,4 @@
 import 'package:dartz/dartz.dart';
-import 'package:equatable/equatable.dart';
 import 'package:cash_notes/core/error/failures.dart';
 import 'package:cash_notes/core/usecases/usecase.dart';
 

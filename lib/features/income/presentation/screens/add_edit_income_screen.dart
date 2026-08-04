@@ -1,5 +1,4 @@
 import 'package:cash_notes/core/constants/currencies.dart';
-import 'package:cash_notes/core/database/database_helper.dart';
 import 'package:cash_notes/core/database/database_manager.dart';
 import 'package:cash_notes/core/localization/app_localizations.dart';
 import 'package:cash_notes/core/widgets/localized_date_widgets.dart';
@@ -14,7 +13,6 @@ import 'package:cash_notes/features/categories/domain/entities/CategoryEntity.da
 
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import '../../../categories/presentation/screen/add_edit_categories_screen.dart';
 
 class AddEditIncomeScreen extends StatefulWidget {
   final IncomeEntity? income;
@@ -46,7 +44,7 @@ class _AddEditIncomeScreenState extends State<AddEditIncomeScreen> {
       _amount = widget.income!.amount;
       _date = widget.income!.date;
       _category = widget.income!.category;
-      _selectedAccount = widget.income!.accountId?.toString();
+      _selectedAccount = widget.income!.accountId.toString();
     } else {
       _title = '';
       _amount = 0.0;
@@ -57,7 +55,14 @@ class _AddEditIncomeScreenState extends State<AddEditIncomeScreen> {
 
   void _loadCurrency() async {
     final currency = await SettingsService.getCurrency();
-    final accounts = await DatabaseManager().accountsDatabaseHelper.readAllAccounts();
+    final allAccounts = await DatabaseManager().accountsDatabaseHelper.readAllAccounts();
+    
+    // Filter accounts to only show those that allow incomes (incomes or both)
+    final accounts = allAccounts.where((account) {
+      final accountType = account['type'];
+      return accountType == 'Incomes' || accountType == 'Both';
+    }).toList();
+    
     if (mounted) {
       setState(() {
         _selectedCurrency = currency;
@@ -159,7 +164,7 @@ class _AddEditIncomeScreenState extends State<AddEditIncomeScreen> {
                         ),
                         validator: (value) {
                           if (value == null || value.isEmpty) {
-                            return '${AppLocalizations.of(context)?.translate('please_enter') ?? 'Please enter'} ${AppLocalizations.of(context)?.translate('title')?.toLowerCase() ?? 'title'}';
+                            return '${AppLocalizations.of(context)?.translate('please_enter') ?? 'Please enter'} ${AppLocalizations.of(context)?.translate('title').toLowerCase() ?? 'title'}';
                           }
                           return null;
                         },
@@ -180,7 +185,7 @@ class _AddEditIncomeScreenState extends State<AddEditIncomeScreen> {
                             decimal: true),
                         validator: (value) {
                           if (value == null || value.isEmpty) {
-                            return '${AppLocalizations.of(context)?.translate('please_enter') ?? 'Please enter'} ${AppLocalizations.of(context)?.translate('amount')?.toLowerCase() ?? 'amount'}';
+                            return '${AppLocalizations.of(context)?.translate('please_enter') ?? 'Please enter'} ${AppLocalizations.of(context)?.translate('amount').toLowerCase() ?? 'amount'}';
                           }
                           if (double.tryParse(value) == null) {
                             return AppLocalizations.of(context)
@@ -210,14 +215,14 @@ class _AddEditIncomeScreenState extends State<AddEditIncomeScreen> {
                         },
                         validator: (date) {
                           if (date == null) {
-                            return '${AppLocalizations.of(context)?.translate('please_select') ?? 'Please select'} ${AppLocalizations.of(context)?.translate('date')?.toLowerCase() ?? 'date'}';
+                            return '${AppLocalizations.of(context)?.translate('please_select') ?? 'Please select'} ${AppLocalizations.of(context)?.translate('date').toLowerCase() ?? 'date'}';
                           }
                           return null;
                         },
                       ),
                       const SizedBox(height: 16),
                       DropdownButtonFormField<String>(
-                        value: _selectedAccount == '__add_new_account__' ? null : _selectedAccount,
+                        initialValue: _selectedAccount == '__add_new_account__' ? null : _selectedAccount,
                         decoration: InputDecoration(
                           labelText: AppLocalizations.of(context)
                                   ?.translate('account') ??
@@ -283,7 +288,7 @@ class _AddEditIncomeScreenState extends State<AddEditIncomeScreen> {
                                         ),
                                         const SizedBox(height: 16),
                                         DropdownButtonFormField<String>(
-                                          value: selectedCurrency,
+                                          initialValue: selectedCurrency,
                                           decoration: InputDecoration(
                                             labelText: AppLocalizations.of(context)?.translate('currency') ?? 'Currency',
                                             border: const OutlineInputBorder(),
@@ -309,7 +314,7 @@ class _AddEditIncomeScreenState extends State<AddEditIncomeScreen> {
                                         if (nameController.text.isNotEmpty) {
                                           await DatabaseManager().accountsDatabaseHelper.createAccount({
                                             'name': nameController.text,
-                                            'type': 'Cash',
+                                            'type': 'Incomes',
                                             'balance': double.tryParse(balanceController.text) ?? 0.0,
                                             'currency': selectedCurrency,
                                             'start_date': startDate?.toIso8601String(),
@@ -345,7 +350,7 @@ class _AddEditIncomeScreenState extends State<AddEditIncomeScreen> {
                             return null; // Don't validate when there are no accounts to choose from
                           }
                           if (value == null || value.isEmpty || value == '__add_new_account__') {
-                            return '${AppLocalizations.of(context)?.translate('please_select') ?? 'Please select'} ${AppLocalizations.of(context)?.translate('account')?.toLowerCase() ?? 'account'}';
+                            return '${AppLocalizations.of(context)?.translate('please_select') ?? 'Please select'} ${AppLocalizations.of(context)?.translate('account').toLowerCase() ?? 'account'}';
                           }
                           return null;
                         },
@@ -391,7 +396,7 @@ class _AddEditIncomeScreenState extends State<AddEditIncomeScreen> {
                             if (state.categories.isEmpty) {
                               // Show dropdown with just the "Add New Category" option when there are no categories
                               return DropdownButtonFormField<String>(
-                                value: state.categories.isEmpty ? '__add_new_category__' : 
+                                initialValue: state.categories.isEmpty ? '__add_new_category__' : 
                                        (state.categories.isNotEmpty ? state.categories.first.name : null),
                                 decoration: InputDecoration(
                                   labelText: AppLocalizations.of(context)
@@ -446,7 +451,7 @@ class _AddEditIncomeScreenState extends State<AddEditIncomeScreen> {
                                                 ),
                                                 const SizedBox(height: 16),
                                                 DropdownButtonFormField<String>(
-                                                  value: iconController.text,
+                                                  initialValue: iconController.text,
                                                   decoration: InputDecoration(
                                                     labelText: AppLocalizations.of(context)?.translate('icon') ?? 'Icon',
                                                     border: const OutlineInputBorder(),
@@ -533,7 +538,7 @@ class _AddEditIncomeScreenState extends State<AddEditIncomeScreen> {
                                     return null; // Don't validate when there are no categories to choose from
                                   }
                                   if (value == null || value.isEmpty || value == '__add_new_category__') {
-                                    return '${AppLocalizations.of(context)?.translate('please_select') ?? 'Please select'} ${AppLocalizations.of(context)?.translate('category')?.toLowerCase() ?? 'category'}';
+                                    return '${AppLocalizations.of(context)?.translate('please_select') ?? 'Please select'} ${AppLocalizations.of(context)?.translate('category').toLowerCase() ?? 'category'}';
                                   }
                                   return null;
                                 },
@@ -541,7 +546,7 @@ class _AddEditIncomeScreenState extends State<AddEditIncomeScreen> {
                             } else {
                               // Show dropdown with categories and the "Add New Category" option
                               return DropdownButtonFormField<String>(
-                                value: _category.isNotEmpty && 
+                                initialValue: _category.isNotEmpty && 
                                        (state.categories.any((cat) => cat.name == _category) || _category == '__add_new_category__') 
                                        ? _category 
                                        : (state.categories.isNotEmpty ? state.categories.first.name : null),
@@ -580,7 +585,7 @@ class _AddEditIncomeScreenState extends State<AddEditIncomeScreen> {
                                                 ),
                                                 const SizedBox(height: 16),
                                                 DropdownButtonFormField<String>(
-                                                  value: iconController.text,
+                                                  initialValue: iconController.text,
                                                   decoration: InputDecoration(
                                                     labelText: AppLocalizations.of(context)?.translate('icon') ?? 'Icon',
                                                     border: const OutlineInputBorder(),
@@ -670,7 +675,7 @@ class _AddEditIncomeScreenState extends State<AddEditIncomeScreen> {
                                     return null; // Don't validate when there are no categories to choose from
                                   }
                                   if (value == null || value.isEmpty || value == '__add_new_category__') {
-                                    return '${AppLocalizations.of(context)?.translate('please_select') ?? 'Please select'} ${AppLocalizations.of(context)?.translate('category')?.toLowerCase() ?? 'category'}';
+                                    return '${AppLocalizations.of(context)?.translate('please_select') ?? 'Please select'} ${AppLocalizations.of(context)?.translate('category').toLowerCase() ?? 'category'}';
                                   }
                                   return null;
                                 },
@@ -685,7 +690,7 @@ class _AddEditIncomeScreenState extends State<AddEditIncomeScreen> {
                             );
                           } else if (state is CategoryError) {
                             return DropdownButtonFormField<String>(
-                              value: _category,
+                              initialValue: _category,
                               decoration: InputDecoration(
                                 labelText: AppLocalizations.of(context)
                                         ?.translate('category') ??
@@ -704,7 +709,7 @@ class _AddEditIncomeScreenState extends State<AddEditIncomeScreen> {
                               onChanged: (value) => setState(() => _category = value ?? ''),
                               validator: (value) {
                                 if (value == null || value.isEmpty) {
-                                  return '${AppLocalizations.of(context)?.translate('please_enter') ?? 'Please enter'} ${AppLocalizations.of(context)?.translate('category')?.toLowerCase() ?? 'category'}';
+                                  return '${AppLocalizations.of(context)?.translate('please_enter') ?? 'Please enter'} ${AppLocalizations.of(context)?.translate('category').toLowerCase() ?? 'category'}';
                                 }
                                 return null;
                               },
@@ -725,7 +730,7 @@ class _AddEditIncomeScreenState extends State<AddEditIncomeScreen> {
                               ),
                               validator: (value) {
                                 if (value == null || value.isEmpty) {
-                                  return '${AppLocalizations.of(context)?.translate('please_enter') ?? 'Please enter'} ${AppLocalizations.of(context)?.translate('category')?.toLowerCase() ?? 'category'}';
+                                  return '${AppLocalizations.of(context)?.translate('please_enter') ?? 'Please enter'} ${AppLocalizations.of(context)?.translate('category').toLowerCase() ?? 'category'}';
                                 }
                                 return null;
                               },

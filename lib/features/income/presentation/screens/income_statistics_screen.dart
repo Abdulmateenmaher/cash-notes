@@ -2,7 +2,6 @@ import 'package:cash_notes/core/database/database_manager.dart';
 import 'package:cash_notes/core/widgets/date_picker_dialogs.dart';
 import 'package:flutter/material.dart';
 import '../../../../core/localization/app_localizations.dart';
-import '../../../../core/database/database_helper.dart';
 import '../../../../core/constants/currencies.dart';
 import '../../../../core/services/settings_service.dart';
 import '../../../../core/widgets/localized_date_text.dart';
@@ -62,8 +61,8 @@ class _IncomeStatisticsScreenState extends State<IncomeStatisticsScreen> {
       bool accountMatch = _selectedAccount == null ||
           income.accountId.toString() == _selectedAccount;
       bool dateMatch = _dateRange == null ||
-          (income.date.isAfter(_dateRange!.start.subtract(Duration(days: 1))) &&
-              income.date.isBefore(_dateRange!.end.add(Duration(days: 1))));
+          (income.date.isAfter(_dateRange!.start.subtract(const Duration(days: 1))) &&
+              income.date.isBefore(_dateRange!.end.add(const Duration(days: 1))));
       return accountMatch && dateMatch;
     }).toList();
 
@@ -97,7 +96,7 @@ class _IncomeStatisticsScreenState extends State<IncomeStatisticsScreen> {
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
               color: Theme.of(context).colorScheme.surface,
-              boxShadow: [
+              boxShadow: const [
                 BoxShadow(
                     color: Colors.black12, blurRadius: 4, offset: Offset(0, 2))
               ],
@@ -105,16 +104,16 @@ class _IncomeStatisticsScreenState extends State<IncomeStatisticsScreen> {
             child: Column(
               children: [
                 DropdownButtonFormField<String>(
-                  value: _selectedAccount,
+                  initialValue: _selectedAccount,
                   decoration: InputDecoration(
                     labelText:
                         AppLocalizations.of(context)?.translate('account') ??
                             'Account',
-                    prefixIcon: Icon(Icons.account_balance_wallet),
+                    prefixIcon: const Icon(Icons.account_balance_wallet),
                     border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(8)),
                     contentPadding:
-                        EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                        const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                   ),
                   items: [
                     DropdownMenuItem(
@@ -132,23 +131,25 @@ class _IncomeStatisticsScreenState extends State<IncomeStatisticsScreen> {
                     _applyFilters();
                   },
                 ),
-                SizedBox(height: 12),
+                const SizedBox(height: 12),
                 OutlinedButton.icon(
                   onPressed: _selectDateRange,
-                  icon: Icon(Icons.date_range),
+                  icon: const Icon(Icons.date_range),
                   label: Text(_dateRange == null
                       ? (AppLocalizations.of(context)
                               ?.translate('select_range') ??
                           'Select Date Range')
-                      : 'Selected Range'),
+                      : (AppLocalizations.of(context)
+                              ?.translate('selected_range') ??
+                          'Selected Range')),
                   style: OutlinedButton.styleFrom(
-                    minimumSize: Size(double.infinity, 48),
+                    minimumSize: const Size(double.infinity, 48),
                   ),
                 ),
                 if (_dateRange != null) ...[
-                  SizedBox(height: 8),
+                  const SizedBox(height: 8),
                   Container(
-                    padding: EdgeInsets.all(12),
+                    padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
                       color: Theme.of(context).colorScheme.surface,
                       borderRadius: BorderRadius.circular(8),
@@ -158,24 +159,28 @@ class _IncomeStatisticsScreenState extends State<IncomeStatisticsScreen> {
                       children: [
                         Row(
                           children: [
-                            Icon(Icons.start, size: 16, color: Colors.blue),
-                            SizedBox(width: 8),
-                            Text('From: ',
+                            const Icon(Icons.start, size: 16, color: Colors.blue),
+                            const SizedBox(width: 8),
+                            Text(AppLocalizations.of(context)
+                                    ?.translate('date_from') ??
+                                'From: ',
                                 style: TextStyle(fontWeight: FontWeight.w500)),
                             LocalizedDateText(_dateRange!.start,
-                                style: TextStyle(color: Colors.blue)),
+                                style: const TextStyle(color: Colors.blue)),
                           ],
                         ),
-                        SizedBox(height: 4),
+                        const SizedBox(height: 4),
                         Row(
                           children: [
-                            Icon(Icons.edit_note,
+                            const Icon(Icons.edit_note,
                                 size: 16, color: Colors.green),
-                            SizedBox(width: 8),
-                            Text('To: ',
+                            const SizedBox(width: 8),
+                            Text(AppLocalizations.of(context)
+                                    ?.translate('date_to') ??
+                                'To: ',
                                 style: TextStyle(fontWeight: FontWeight.w500)),
                             LocalizedDateText(_dateRange!.end,
-                                style: TextStyle(color: Colors.green)),
+                                style: const TextStyle(color: Colors.green)),
                           ],
                         ),
                       ],
@@ -183,7 +188,7 @@ class _IncomeStatisticsScreenState extends State<IncomeStatisticsScreen> {
                   ),
                 ],
                 if (_dateRange != null) ...[
-                  SizedBox(height: 8),
+                  const SizedBox(height: 8),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.end,
                     children: [
@@ -192,8 +197,10 @@ class _IncomeStatisticsScreenState extends State<IncomeStatisticsScreen> {
                           setState(() => _dateRange = null);
                           _applyFilters();
                         },
-                        icon: Icon(Icons.clear),
-                        label: Text('Clear Date Filter'),
+                        icon: const Icon(Icons.clear),
+                        label: Text(AppLocalizations.of(context)
+                                ?.translate('clear_date_filter') ??
+                            'Clear Date Filter'),
                       ),
                     ],
                   ),
@@ -204,11 +211,11 @@ class _IncomeStatisticsScreenState extends State<IncomeStatisticsScreen> {
 
           // Summary Card
           Container(
-            margin: EdgeInsets.all(16),
+            margin: const EdgeInsets.all(16),
             child: Card(
               elevation: 4,
               child: Container(
-                padding: EdgeInsets.all(20),
+                padding: const EdgeInsets.all(20),
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(12),
                   gradient: LinearGradient(
@@ -228,10 +235,10 @@ class _IncomeStatisticsScreenState extends State<IncomeStatisticsScreen> {
                                     ?.translate('total_income') ??
                                 'Monthly Trend',
                             style:
-                                TextStyle(color: Colors.white70, fontSize: 14)),
+                                const TextStyle(color: Colors.white70, fontSize: 14)),
                         Text(
                             '${Currencies.symbols[_selectedCurrency]}${totalAmount.toStringAsFixed(2)}',
-                            style: TextStyle(
+                            style: const TextStyle(
                                 color: Colors.white,
                                 fontSize: 24,
                                 fontWeight: FontWeight.bold)),
@@ -244,9 +251,9 @@ class _IncomeStatisticsScreenState extends State<IncomeStatisticsScreen> {
                                     ?.translate('categories') ??
                                 'Categories',
                             style:
-                                TextStyle(color: Colors.white70, fontSize: 14)),
+                                const TextStyle(color: Colors.white70, fontSize: 14)),
                         Text('${_categoryTotals.length}',
-                            style: TextStyle(
+                            style: const TextStyle(
                                 color: Colors.white,
                                 fontSize: 24,
                                 fontWeight: FontWeight.bold)),
@@ -259,9 +266,9 @@ class _IncomeStatisticsScreenState extends State<IncomeStatisticsScreen> {
                                     ?.translate('transactions') ??
                                 'Transactions',
                             style:
-                                TextStyle(color: Colors.white70, fontSize: 14)),
+                                const TextStyle(color: Colors.white70, fontSize: 14)),
                         Text('${_filteredIncomes.length}',
-                            style: TextStyle(
+                            style: const TextStyle(
                                 color: Colors.white,
                                 fontSize: 24,
                                 fontWeight: FontWeight.bold)),
@@ -280,8 +287,8 @@ class _IncomeStatisticsScreenState extends State<IncomeStatisticsScreen> {
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Icon(Icons.bar_chart, size: 64, color: Colors.grey),
-                        SizedBox(height: 16),
+                        const Icon(Icons.bar_chart, size: 64, color: Colors.grey),
+                        const SizedBox(height: 16),
                         Text(
                             AppLocalizations.of(context)
                                     ?.translate('no_data') ??
@@ -308,7 +315,7 @@ class _IncomeStatisticsScreenState extends State<IncomeStatisticsScreen> {
                                         color: Theme.of(context)
                                             .colorScheme
                                             .primary),
-                                    SizedBox(width: 8),
+                                    const SizedBox(width: 8),
                                     Text(
                                         AppLocalizations.of(context)?.translate(
                                                 'income_by_category') ??
@@ -318,13 +325,13 @@ class _IncomeStatisticsScreenState extends State<IncomeStatisticsScreen> {
                                             .titleLarge),
                                   ],
                                 ),
-                                SizedBox(height: 16),
+                                const SizedBox(height: 16),
                                 ..._categoryTotals.entries.map((entry) {
                                   final percentage = totalAmount > 0
                                       ? (entry.value / totalAmount * 100)
                                       : 0;
                                   return Container(
-                                    margin: EdgeInsets.symmetric(vertical: 8),
+                                    margin: const EdgeInsets.symmetric(vertical: 8),
                                     child: Column(
                                       children: [
                                         Row(
@@ -339,25 +346,25 @@ class _IncomeStatisticsScreenState extends State<IncomeStatisticsScreen> {
                                                     BorderRadius.circular(4),
                                               ),
                                             ),
-                                            SizedBox(width: 12),
+                                            const SizedBox(width: 12),
                                             Expanded(
                                                 child: Text(entry.key,
-                                                    style: TextStyle(
+                                                    style: const TextStyle(
                                                         fontWeight:
                                                             FontWeight.w500))),
                                             Text(
                                                 '${percentage.toStringAsFixed(1)}%',
                                                 style: TextStyle(
                                                     color: Colors.grey[600])),
-                                            SizedBox(width: 8),
+                                            const SizedBox(width: 8),
                                             Text(
                                                 '${Currencies.symbols[_selectedCurrency]}${entry.value.toStringAsFixed(2)}',
-                                                style: TextStyle(
+                                                style: const TextStyle(
                                                     fontWeight:
                                                         FontWeight.bold)),
                                           ],
                                         ),
-                                        SizedBox(height: 4),
+                                        const SizedBox(height: 4),
                                         LinearProgressIndicator(
                                           value: percentage / 100,
                                           backgroundColor: Colors.grey[200],
@@ -367,13 +374,13 @@ class _IncomeStatisticsScreenState extends State<IncomeStatisticsScreen> {
                                       ],
                                     ),
                                   );
-                                }).toList(),
+                                }),
                               ],
                             ),
                           ),
                         ),
 
-                        SizedBox(height: 16),
+                        const SizedBox(height: 16),
 
                         // Monthly Trend
                         Card(
@@ -389,7 +396,7 @@ class _IncomeStatisticsScreenState extends State<IncomeStatisticsScreen> {
                                         color: Theme.of(context)
                                             .colorScheme
                                             .primary),
-                                    SizedBox(width: 8),
+                                    const SizedBox(width: 8),
                                     Text(
                                         AppLocalizations.of(context)
                                                 ?.translate('monthly_trend') ??
@@ -399,7 +406,7 @@ class _IncomeStatisticsScreenState extends State<IncomeStatisticsScreen> {
                                             .titleLarge),
                                   ],
                                 ),
-                                SizedBox(height: 16),
+                                const SizedBox(height: 16),
                                 ..._getMonthlyData().entries.map((entry) {
                                   final monthNames = [
                                     '',
@@ -417,8 +424,8 @@ class _IncomeStatisticsScreenState extends State<IncomeStatisticsScreen> {
                                     'Dec'
                                   ];
                                   return Container(
-                                    margin: EdgeInsets.symmetric(vertical: 8),
-                                    padding: EdgeInsets.all(12),
+                                    margin: const EdgeInsets.symmetric(vertical: 8),
+                                    padding: const EdgeInsets.all(12),
                                     decoration: BoxDecoration(
                                       color:
                                           Theme.of(context).colorScheme.surface,
@@ -428,10 +435,10 @@ class _IncomeStatisticsScreenState extends State<IncomeStatisticsScreen> {
                                     ),
                                     child: Row(
                                       children: [
-                                        Container(
+                                        SizedBox(
                                           width: 40,
                                           child: Text(monthNames[entry.key],
-                                              style: TextStyle(
+                                              style: const TextStyle(
                                                   fontWeight: FontWeight.w500)),
                                         ),
                                         Expanded(
@@ -446,21 +453,21 @@ class _IncomeStatisticsScreenState extends State<IncomeStatisticsScreen> {
                                                     .primary),
                                           ),
                                         ),
-                                        SizedBox(width: 12),
+                                        const SizedBox(width: 12),
                                         Text(
                                             '${Currencies.symbols[_selectedCurrency]}${entry.value.toStringAsFixed(2)}',
-                                            style: TextStyle(
+                                            style: const TextStyle(
                                                 fontWeight: FontWeight.bold)),
                                       ],
                                     ),
                                   );
-                                }).toList(),
+                                }),
                               ],
                             ),
                           ),
                         ),
 
-                        SizedBox(height: 16),
+                        const SizedBox(height: 16),
                       ],
                     ),
                   ),

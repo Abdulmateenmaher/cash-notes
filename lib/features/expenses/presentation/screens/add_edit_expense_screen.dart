@@ -3,7 +3,6 @@ import 'package:cash_notes/core/services/settings_service.dart';
 import 'package:cash_notes/core/widgets/localized_date_widgets.dart';
 
 import '../../../../core/constants/currencies.dart';
-import '../../../../core/database/database_helper.dart';
 import '../../../categories/presentation/bloc/category_bloc.dart';
 import '../../../categories/presentation/bloc/category_event.dart';
 import '../../../categories/presentation/bloc/category_state.dart';
@@ -58,7 +57,14 @@ class _AddEditExpenseScreenState extends State<AddEditExpenseScreen> {
 
   void _loadCurrency() async {
     final currency = await SettingsService.getCurrency();
-    final accounts = await DatabaseManager().accountsDatabaseHelper.readAllAccounts();
+    final allAccounts = await DatabaseManager().accountsDatabaseHelper.readAllAccounts();
+    
+    // Filter accounts to only show those that allow expenses (expenses or both)
+    final accounts = allAccounts.where((account) {
+      final accountType = account['type'];
+      return accountType == 'Expenses' || accountType == 'Both';
+    }).toList();
+    
     if (mounted) {
       setState(() {
         _selectedCurrency = currency;
@@ -195,7 +201,7 @@ class _AddEditExpenseScreenState extends State<AddEditExpenseScreen> {
                         ),
                         validator: (value) {
                           if (value == null || value.isEmpty) {
-                            return '${AppLocalizations.of(context)?.translate('please_enter') ?? 'Please enter'} ${AppLocalizations.of(context)?.translate('title')?.toLowerCase() ?? 'title'}';
+                            return '${AppLocalizations.of(context)?.translate('please_enter') ?? 'Please enter'} ${AppLocalizations.of(context)?.translate('title').toLowerCase() ?? 'title'}';
                           }
                           return null;
                         },
@@ -216,7 +222,7 @@ class _AddEditExpenseScreenState extends State<AddEditExpenseScreen> {
                             decimal: true),
                         validator: (value) {
                           if (value == null || value.isEmpty) {
-                            return '${AppLocalizations.of(context)?.translate('please_enter') ?? 'Please enter'} ${AppLocalizations.of(context)?.translate('amount')?.toLowerCase() ?? 'amount'}';
+                            return '${AppLocalizations.of(context)?.translate('please_enter') ?? 'Please enter'} ${AppLocalizations.of(context)?.translate('amount').toLowerCase() ?? 'amount'}';
                           }
                           if (double.tryParse(value) == null) {
                             return AppLocalizations.of(context)
@@ -246,7 +252,7 @@ class _AddEditExpenseScreenState extends State<AddEditExpenseScreen> {
                         },
                         validator: (date) {
                           if (date == null) {
-                            return '${AppLocalizations.of(context)?.translate('please_select') ?? 'Please select'} ${AppLocalizations.of(context)?.translate('date')?.toLowerCase() ?? 'date'}';
+                            return '${AppLocalizations.of(context)?.translate('please_select') ?? 'Please select'} ${AppLocalizations.of(context)?.translate('date').toLowerCase() ?? 'date'}';
                           }
                           return null;
                         },
@@ -326,7 +332,7 @@ class _AddEditExpenseScreenState extends State<AddEditExpenseScreen> {
                           }
                           
                           return DropdownButtonFormField<String>(
-                            value: selectedValue,
+                            initialValue: selectedValue,
                             decoration: InputDecoration(
                               labelText: AppLocalizations.of(context)
                                       ?.translate('account') ??
@@ -394,7 +400,7 @@ class _AddEditExpenseScreenState extends State<AddEditExpenseScreen> {
                                             ),
                                             const SizedBox(height: 16),
                                             DropdownButtonFormField<String>(
-                                              value: selectedCurrency,
+                                              initialValue: selectedCurrency,
                                               decoration: InputDecoration(
                                                 labelText: AppLocalizations.of(context)?.translate('currency') ?? 'Currency',
                                                 border: const OutlineInputBorder(),
@@ -420,7 +426,7 @@ class _AddEditExpenseScreenState extends State<AddEditExpenseScreen> {
                                             if (nameController.text.isNotEmpty) {
                                               await DatabaseManager().accountsDatabaseHelper.createAccount({
                                                 'name': nameController.text,
-                                                'type': 'Cash',
+                                                'type': 'Expenses',
                                                 'balance': double.tryParse(balanceController.text) ?? 0.0,
                                                 'currency': selectedCurrency,
                                                 'start_date': startDate?.toIso8601String(),
@@ -452,7 +458,7 @@ class _AddEditExpenseScreenState extends State<AddEditExpenseScreen> {
                             },
                             validator: (value) {
                               if (value == null || value == '' || value == '__add_new_account__') {
-                                return '${AppLocalizations.of(context)?.translate('please_select') ?? 'Please select'} ${AppLocalizations.of(context)?.translate('account')?.toLowerCase() ?? 'account'}';
+                                return '${AppLocalizations.of(context)?.translate('please_select') ?? 'Please select'} ${AppLocalizations.of(context)?.translate('account').toLowerCase() ?? 'account'}';
                               }
                               return null;
                             },
@@ -513,7 +519,7 @@ class _AddEditExpenseScreenState extends State<AddEditExpenseScreen> {
                             );
                             
                             return DropdownButtonFormField<String>(
-                              value: (_category == '__add_new_category__' || _category.isEmpty) ? null : _category,
+                              initialValue: (_category == '__add_new_category__' || _category.isEmpty) ? null : _category,
                               decoration: InputDecoration(
                                 labelText: AppLocalizations.of(context)
                                         ?.translate('category') ??
@@ -543,7 +549,7 @@ class _AddEditExpenseScreenState extends State<AddEditExpenseScreen> {
                               },
                               validator: (value) {
                                 if (value == null || value.isEmpty || value == '__add_new_category__') {
-                                  return '${AppLocalizations.of(context)?.translate('please_select') ?? 'Please select'} ${AppLocalizations.of(context)?.translate('category')?.toLowerCase() ?? 'category'}';
+                                  return '${AppLocalizations.of(context)?.translate('please_select') ?? 'Please select'} ${AppLocalizations.of(context)?.translate('category').toLowerCase() ?? 'category'}';
                                 }
                                 return null;
                               },
@@ -573,7 +579,7 @@ class _AddEditExpenseScreenState extends State<AddEditExpenseScreen> {
                                   ),
                                   validator: (value) {
                                     if (value == null || value.isEmpty) {
-                                      return '${AppLocalizations.of(context)?.translate('please_enter') ?? 'Please enter'} ${AppLocalizations.of(context)?.translate('category')?.toLowerCase() ?? 'category'}';
+                                      return '${AppLocalizations.of(context)?.translate('please_enter') ?? 'Please enter'} ${AppLocalizations.of(context)?.translate('category').toLowerCase() ?? 'category'}';
                                     }
                                     return null;
                                   },
@@ -604,7 +610,7 @@ class _AddEditExpenseScreenState extends State<AddEditExpenseScreen> {
                               ),
                               validator: (value) {
                                 if (value == null || value.isEmpty) {
-                                  return '${AppLocalizations.of(context)?.translate('please_enter') ?? 'Please enter'} ${AppLocalizations.of(context)?.translate('category')?.toLowerCase() ?? 'category'}';
+                                  return '${AppLocalizations.of(context)?.translate('please_enter') ?? 'Please enter'} ${AppLocalizations.of(context)?.translate('category').toLowerCase() ?? 'category'}';
                                 }
                                 return null;
                               },

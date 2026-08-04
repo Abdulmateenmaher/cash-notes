@@ -1,5 +1,6 @@
 import 'package:cash_notes/core/widgets/custom_app_bar.dart';
 import 'package:cash_notes/features/categories/presentation/screen/add_edit_categories_screen.dart';
+import 'package:cash_notes/features/categories/presentation/screen/category_detail_screen.dart';
 import 'package:cash_notes/core/localization/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -17,7 +18,7 @@ class CategoriesScreen extends StatefulWidget {
 }
 
 class _CategoriesScreenState extends State<CategoriesScreen> {
-  Set<int> _selectedItems = {};
+  final Set<int> _selectedItems = {};
   bool _isSelectionMode = false;
 
   @override
@@ -87,28 +88,63 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
     });
   }
 
+  void _selectAllItems() {
+    if (context.read<CategoryBloc>().state is! CategoryLoaded) return;
+    
+    final state = context.read<CategoryBloc>().state as CategoryLoaded;
+    final allItemsSelected = _selectedItems.length == state.categories.length;
+    
+    setState(() {
+      if (allItemsSelected) {
+        // Deselect all
+        _selectedItems.clear();
+      } else {
+        // Select all
+        _selectedItems.clear();
+        for (var category in state.categories) {
+          _selectedItems.add(category.id!);
+        }
+      }
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
+    List<Widget>? actions = _isSelectionMode ? [
+      IconButton(
+        icon: Icon(
+          context.read<CategoryBloc>().state is CategoryLoaded &&
+                  _selectedItems.length == (context.read<CategoryBloc>().state as CategoryLoaded).categories.length &&
+                  (context.read<CategoryBloc>().state as CategoryLoaded).categories.isNotEmpty
+              ? Icons.deselect
+              : Icons.select_all,
+        ),
+        onPressed: _selectAllItems,
+        tooltip: context.read<CategoryBloc>().state is CategoryLoaded &&
+                _selectedItems.length == (context.read<CategoryBloc>().state as CategoryLoaded).categories.length &&
+                (context.read<CategoryBloc>().state as CategoryLoaded).categories.isNotEmpty
+            ? 'Deselect All'
+            : 'Select All',
+      ),
+      IconButton(
+        icon: const Icon(Icons.delete),
+        onPressed: _selectedItems.isNotEmpty ? _showMultiDeleteDialog : null,
+      ),
+    ] : null;
+
     return Scaffold(
-      appBar: _isSelectionMode
-          ? AppBar(
-              title: Text('${_selectedItems.length} selected'),
-              leading: IconButton(
+      appBar: AppBar(
+        title: _isSelectionMode 
+            ? Text('${_selectedItems.length} ${AppLocalizations.of(context)?.translate('selected') ?? 'selected'}')
+            : Text(AppLocalizations.of(context)?.translate('categories') ?? 'Categories'),
+        leading: _isSelectionMode 
+            ? IconButton(
                 icon: const Icon(Icons.close),
                 onPressed: _exitSelectionMode,
-              ),
-              actions: [
-                IconButton(
-                  icon: const Icon(Icons.delete),
-                  onPressed:
-                      _selectedItems.isNotEmpty ? _showMultiDeleteDialog : null,
-                ),
-              ],
-            )
-          : CustomAppBar(
-              title: AppLocalizations.of(context)?.translate('categories') ??
-                  'Categories',
-            ),
+              )
+            : null,
+        actions: actions,
+      ),
       body: BlocBuilder<CategoryBloc, CategoryState>(
         builder: (context, state) {
           if (state is CategoryLoading) {
@@ -145,7 +181,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      '${AppLocalizations.of(context)?.translate('tap_add_first') ?? 'Tap the + button to add your first'} ${AppLocalizations.of(context)?.translate('category')?.toLowerCase() ?? 'category'}',
+                      '${AppLocalizations.of(context)?.translate('tap_add_first') ?? 'Tap the + button to add your first'} ${AppLocalizations.of(context)?.translate('category').toLowerCase() ?? 'category'}',
                       style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                             color: Theme.of(context).colorScheme.outline,
                           ),
@@ -192,7 +228,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                             Navigator.of(context)
                                 .push(
                                   MaterialPageRoute(
-                                    builder: (_) => AddEditCategoriesScreen(
+                                    builder: (_) => CategoryDetailScreen(
                                         category: category),
                                   ),
                                 )

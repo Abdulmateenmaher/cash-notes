@@ -137,7 +137,7 @@ class _CalendarUsageExampleState extends State<CalendarUsageExample> {
             ElevatedButton(
               onPressed: () {
                 // Example: Parse a Shamsi date string
-                final shamsiDateString = '1402/12/15';
+                const shamsiDateString = '1402/12/15';
                 final parsedDate = DateConverter.parseToSystemDate(
                     shamsiDateString, CalendarType.shamsi);
 

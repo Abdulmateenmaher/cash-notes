@@ -7,11 +7,8 @@ import 'package:cash_notes/features/income/presentation/bloc/income_event.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:cash_notes/core/localization/app_localizations.dart';
-import 'package:cash_notes/core/services/calendar_service.dart' hide CalendarType;
 import 'package:cash_notes/core/services/settings_service.dart';
 import 'package:cash_notes/features/income/presentation/bloc/income_bloc.dart';
-import 'package:cash_notes/core/database/database_helper.dart';
-
 import 'add_edit_income_screen.dart';
 
 class IncomeDetailScreen extends StatefulWidget {
@@ -40,15 +37,13 @@ class _IncomeDetailScreenState extends State<IncomeDetailScreen> {
 
     // Get account name
     String accountName = 'Unknown Account';
-    if (widget.income.accountId != null) {
-      final accounts = await DatabaseManager().accountsDatabaseHelper.readAllAccounts();
-      final account = accounts.firstWhere(
-        (acc) => acc['id'] == widget.income.accountId,
-        orElse: () => {'name': 'Unknown Account'},
-      );
-      accountName = account['name'];
-    }
-
+    final accounts = await DatabaseManager().accountsDatabaseHelper.readAllAccounts();
+    final account = accounts.firstWhere(
+      (acc) => acc['id'] == widget.income.accountId,
+      orElse: () => {'name': 'Unknown Account'},
+    );
+    accountName = account['name'];
+  
     setState(() {
       _selectedCurrency = currency;
       _calendarType = calendar;
@@ -151,7 +146,7 @@ class _IncomeDetailScreenState extends State<IncomeDetailScreen> {
                     _buildDetailRow(
                       AppLocalizations.of(context)?.translate('date') ?? 'Date',
                       CalendarService.formatDateSync(
-                          widget.income.date, _calendarType as CalendarType),
+                          widget.income.date, _calendarType),
                       Icons.calendar_today,
                     ),
                     const Divider(),

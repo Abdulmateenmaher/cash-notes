@@ -1,10 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:local_auth/local_auth.dart';
 import 'package:cash_notes/core/services/enterprise_security_service.dart';
 import 'package:cash_notes/core/services/security_service.dart';
 import 'package:cash_notes/core/widgets/pin_lock.dart';
-import 'package:cash_notes/core/widgets/pattern_lock.dart';
 import 'package:cash_notes/core/localization/app_localizations.dart';
 
 class SecuritySettingsScreen extends StatefulWidget {
@@ -218,32 +216,6 @@ class _SecuritySettingsScreenState extends State<SecuritySettingsScreen> {
                         '6-digit PIN code'
                       ),
                       value: 'pin',
-                      groupValue: _lockType,
-                      onChanged: (value) async {
-                        setState(() {
-                          _lockType = value!;
-                        });
-                        await _showLockSetupDialog();
-                      },
-                    ),
-                    
-                    // Pattern Lock Option
-                    RadioListTile<String>(
-                      title: Row(
-                        children: [
-                          const Icon(Icons.grid_view),
-                          const SizedBox(width: 8),
-                          Text(
-                            AppLocalizations.of(context)?.translate('pattern_lock') ?? 
-                            'Pattern Lock'
-                          ),
-                        ],
-                      ),
-                      subtitle: Text(
-                        AppLocalizations.of(context)?.translate('pattern_lock_desc') ?? 
-                        'Custom unlock pattern'
-                      ),
-                      value: 'pattern',
                       groupValue: _lockType,
                       onChanged: (value) async {
                         setState(() {
@@ -532,26 +504,6 @@ class _LockSetupDialogState extends State<_LockSetupDialog> {
               });
             },
           ),
-          
-          RadioListTile<String>(
-            title: Row(
-              children: [
-                const Icon(Icons.grid_view),
-                const SizedBox(width: 8),
-                Text(
-                  AppLocalizations.of(context)?.translate('pattern_lock') ?? 
-                  'Pattern Lock'
-                ),
-              ],
-            ),
-            value: 'pattern',
-            groupValue: _selectedLockType,
-            onChanged: (value) {
-              setState(() {
-                _selectedLockType = value!;
-              });
-            },
-          ),
         ],
       ),
       actions: [
@@ -592,26 +544,6 @@ class _LockSetupDialogState extends State<_LockSetupDialog> {
       
       if (result == null && mounted) {
         Navigator.pop(context, {'type': 'pin', 'setupComplete': false});
-      }
-    } else if (_selectedLockType == 'pattern') {
-      // Show Pattern setup
-      final result = await Navigator.push(
-        context,
-        MaterialPageRoute(
-          builder: (context) => PatternLockScreen(
-            isNewPattern: true,
-            onPatternCompleted: (pattern) async {
-              await _securityService.savePattern(pattern);
-              if (mounted) {
-                Navigator.pop(context, {'type': 'pattern', 'setupComplete': true});
-              }
-            },
-          ),
-        ),
-      );
-      
-      if (result == null && mounted) {
-        Navigator.pop(context, {'type': 'pattern', 'setupComplete': false});
       }
     }
   }

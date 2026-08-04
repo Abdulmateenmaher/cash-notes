@@ -1,6 +1,5 @@
 import 'package:cash_notes/core/database/database_manager.dart';
 import 'package:flutter/material.dart';
-import 'package:cash_notes/core/database/database_helper.dart';
 import 'package:cash_notes/core/localization/app_localizations.dart';
 import 'package:cash_notes/core/services/settings_service.dart';
 import 'package:cash_notes/core/constants/currencies.dart';
@@ -162,7 +161,7 @@ class _AccountDetailScreenState extends State<AccountDetailScreen> {
                 if (startDate != null) ...[
                   Row(
                     children: [
-                      Icon(Icons.play_arrow, size: 16, color: Colors.blue),
+                      const Icon(Icons.play_arrow, size: 16, color: Colors.blue),
                       const SizedBox(width: 8),
                       Text('Start Date:', style: Theme.of(context).textTheme.bodySmall),
                       const SizedBox(width: 8),
@@ -174,7 +173,7 @@ class _AccountDetailScreenState extends State<AccountDetailScreen> {
                   const SizedBox(height: 4),
                   Row(
                     children: [
-                      Icon(Icons.flag, size: 16, color: Colors.red),
+                      const Icon(Icons.flag, size: 16, color: Colors.red),
                       const SizedBox(width: 8),
                       Text('End Date:', style: Theme.of(context).textTheme.bodySmall),
                       const SizedBox(width: 8),
@@ -243,6 +242,15 @@ class _AccountDetailScreenState extends State<AccountDetailScreen> {
         title: Text(widget.account['name']),
         actions: [
           IconButton(
+            icon: const Icon(Icons.edit),
+            onPressed: () => _showEditAccountDialog(),
+          ),
+          IconButton(
+            icon: const Icon(Icons.delete, color: Colors.red),
+            onPressed: _showDeleteAccountDialog,
+            tooltip: 'Delete Account',
+          ),
+          IconButton(
             icon: const Icon(Icons.refresh),
             onPressed: _loadData,
           ),
@@ -302,6 +310,176 @@ class _AccountDetailScreenState extends State<AccountDetailScreen> {
                 ),
               ],
             ),
+      floatingActionButton: FloatingActionButton(
+        onPressed: () => _showEditAccountDialog(),
+        child: const Icon(Icons.edit),
+      ),
     );
+  }
+
+  void _showEditAccountDialog() async {
+    final nameController = TextEditingController(text: widget.account['name']);
+    final balanceController = TextEditingController(text: widget.account['balance'].toString());
+    String selectedType = widget.account['type'] ?? 'Cash';
+    String selectedCurrency = widget.account['currency'] ?? 'AFN';
+    DateTime? startDate = widget.account['start_date'] != null ? DateTime.parse(widget.account['start_date']) : null;
+    DateTime? endDate = widget.account['end_date'] != null ? DateTime.parse(widget.account['end_date']) : null;
+
+    showDialog(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: const Text('Edit Account'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  controller: nameController,
+                  decoration: const InputDecoration(
+                    labelText: 'Name',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                TextField(
+                  controller: balanceController,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(
+                    labelText: 'Initial Balance',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                TextField(
+                  controller: TextEditingController(text: selectedType),
+                  enabled: false,
+                  decoration: const InputDecoration(
+                    labelText: 'Account Type',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                DropdownButtonFormField<String>(
+                  value: selectedCurrency,
+                  decoration: const InputDecoration(
+                    labelText: 'Currency',
+                    border: OutlineInputBorder(),
+                  ),
+                  items: [
+                    {'key': 'AFN', 'name': 'Afghani'},
+                    {'key': 'USD', 'name': 'US Dollar'},
+                    {'key': 'EUR', 'name': 'Euro'},
+                  ].map((entry) {
+                    return DropdownMenuItem(
+                      value: entry['key'],
+                      child: Text(entry['name'] as String),
+                    );
+                  }).toList(),
+                  onChanged: (value) => setDialogState(() => selectedCurrency = value!),
+                ),
+                const SizedBox(height: 16),
+                ListTile(
+                  title: const Text('Start Date'),
+                  subtitle: startDate != null ? Text('${startDate!.year}-${startDate!.month}-${startDate!.day}') : const Text('Not set'),
+                  trailing: const Icon(Icons.calendar_today),
+                  onTap: () async {
+                    final pickedDate = await showDatePicker(
+                      context: context,
+                      initialDate: startDate ?? DateTime.now(),
+                      firstDate: DateTime(2020),
+                      lastDate: DateTime.now().add(const Duration(days: 365)),
+                    );
+                    if (pickedDate != null) {
+                      setDialogState(() {
+                        startDate = pickedDate;
+                        if (endDate != null && endDate!.isBefore(startDate!)) {
+                          endDate = startDate;
+                        }
+                      });
+                    }
+                  },
+                ),
+                ListTile(
+                  title: const Text('End Date'),
+                  subtitle: endDate != null ? Text('${endDate!.year}-${endDate!.month}-${endDate!.day}') : const Text('Not set'),
+                  trailing: const Icon(Icons.calendar_today),
+                  onTap: () async {
+                    final firstDate = startDate ?? DateTime(2020);
+                    final pickedDate = await showDatePicker(
+                      context: context,
+                      initialDate: endDate ?? firstDate,
+                      firstDate: firstDate,
+                      lastDate: DateTime.now().add(const Duration(days: 365)),
+                    );
+                    if (pickedDate != null) {
+                      setDialogState(() => endDate = pickedDate);
+                    }
+                  },
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel'),
+            ),
+            TextButton(
+              onPressed: () async {
+                if (nameController.text.isNotEmpty) {
+                  await DatabaseManager().accountsDatabaseHelper.updateAccount(widget.account['id'], {
+                    'name': nameController.text,
+                    'type': selectedType,
+                    'balance': double.tryParse(balanceController.text) ?? 0.0,
+                    'currency': selectedCurrency,
+                    'start_date': startDate?.toIso8601String(),
+                    'end_date': endDate?.toIso8601String(),
+                  });
+                  Navigator.pop(context);
+                  Navigator.pop(context); // Go back to accounts list
+                  // Show a message or refresh the parent screen
+                }
+              },
+              child: const Text('Update'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _showDeleteAccountDialog() async {
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Delete Account'),
+        content: Text('Are you sure you want to delete "${widget.account['name']}"? This action cannot be undone.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text(
+              'Delete',
+              style: TextStyle(color: Colors.red),
+            ),
+          ),
+        ],
+      ),
+    );
+    if (confirm == true) {
+      await DatabaseManager().accountsDatabaseHelper.deleteAccount(widget.account['id']);
+      Navigator.of(context).pop(); // Go back to accounts list
+      // Show a success message
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Account deleted successfully'),
+          backgroundColor: Colors.green,
+        ),
+      );
+    }
   }
 }

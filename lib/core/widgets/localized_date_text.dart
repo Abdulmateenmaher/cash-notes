@@ -3,7 +3,6 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../bloc/settings/settings_bloc.dart';
 import '../bloc/settings/settings_state.dart';
 import '../constants/calendars.dart';
-import '../enums/calendar_type.dart';
 import '../utils/date_converter.dart';
 
 /// Widget that displays dates in the user's preferred calendar format
